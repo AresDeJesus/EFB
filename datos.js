@@ -29,7 +29,7 @@ const CARTAS = {
 };
 
 // Velocidades de planificación de tus notas (Distancias.txt)
-const AVIONES = { C152: { gs: 80 }, C172: { gs: 90 } };
+const AVIONES = { C152: { gs: 80 }, C172R: { gs: 90 } };
 
 // Rutas guardadas (tus navegaciones)
 const RUTAS = {

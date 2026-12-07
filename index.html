@@ -4,176 +4,138 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="EFB Vuelo">
+<meta name="theme-color" content="#0b0f15">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icono.png">
+<link rel="stylesheet" href="estilo.css">
 <title>EFB Vuelo</title>
-<style>
-:root{--bg:#f2f4f7;--card:#fff;--txt:#14202e;--sub:#5b6673;--line:#d5dae1;--azul:#1f5fa8;--verde:#1f7a3d;--ambar:#c47f00;--rojo:#b3261e;--navy:#1d2b45}
-body.noche{--bg:#0c0f14;--card:#161b23;--txt:#e9e4d8;--sub:#9aa3ad;--line:#2a313b;--azul:#4f86c6;--verde:#4fa86a;--ambar:#d9a03a;--rojo:#d0574f;--navy:#6f86b0}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:17px/1.35 -apple-system,"Segoe UI",system-ui,sans-serif}
-header{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;background:var(--azul);color:#fff}
-header h1{font-size:22px;margin:0;flex:1}
-header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:15px}
-nav{display:flex;gap:6px;padding:8px 10px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-nav button{flex:1;padding:12px 4px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--txt);font-weight:700;font-size:15px}
-nav button.on{background:var(--azul);border-color:var(--azul);color:#fff}
-main{padding:14px 14px 120px;max-width:900px;margin:0 auto}
-.vista{display:none}.vista.on{display:block}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
-.card h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:0 0 10px}
-label{display:block;font-size:12px;font-weight:700;color:var(--sub);text-transform:uppercase;margin:8px 0 4px}
-input,select,textarea{width:100%;font-size:20px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--txt)}
-textarea{font-size:17px;min-height:80px}
-.fila{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.fila3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-.btn{display:block;width:100%;padding:16px;border:0;border-radius:12px;font-size:19px;font-weight:800;color:#fff;background:var(--azul);margin-top:10px}
-.btn.verde{background:var(--verde)}.btn.rojo{background:var(--rojo)}.btn.gris{background:var(--card);color:var(--txt);border:1.5px solid var(--line)}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{padding:10px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-size:16px;color:var(--txt)}
-.chip.on{background:var(--azul);color:#fff;border-color:var(--azul)}
-table{width:100%;border-collapse:collapse;font-size:17px}
-td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
-th{font-size:12px;color:var(--sub);text-transform:uppercase}
-.nota{font-size:13px;color:var(--sub)}
-.grande{font-size:44px;font-weight:800;line-height:1}
-.dato{background:var(--bg);border-radius:12px;padding:10px 12px}
-.dato small{display:block;font-size:12px;color:var(--sub);font-weight:700;text-transform:uppercase}
-.tag{display:inline-block;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:800;color:#fff}
-#mapa{width:100%;height:360px;background:var(--bg);border-radius:12px;display:block}
-#overlay{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column}
-#overlay.on{display:flex}
-#overlay .barra{display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;background:var(--rojo);color:#fff;font-weight:800}
-#overlay .barra span{flex:1;font-size:17px}
-#overlay .barra button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:16px;font-weight:700}
-#overlay .scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff;touch-action:pan-x pan-y pinch-zoom}
-#overlay img{width:100%;display:block}
-body.noche #overlay img{filter:invert(.92) hue-rotate(180deg)}
-</style>
 </head>
 <body class="noche">
-<header>
-  <h1>EFB Vuelo <span id="h_ruta" style="font-weight:400;font-size:16px;opacity:.85"></span></h1>
-  <button onclick="toggleNoche()">☾ / ☀</button>
-</header>
-<nav>
-  <button data-v="plan" class="on">1 · Ruta</button>
-  <button data-v="salida">2 · Salida ATC</button>
-  <button data-v="llegada">3 · Llegada</button>
-  <button data-v="vuelo">4 · En vuelo</button>
-</nav>
-<main>
+<div id="app">
+  <aside id="lado">
+    <div class="logo">EFB</div>
+    <button data-s="mapa"><i>⌖</i><span>Mapa</span></button>
+    <button data-s="plan"><i>⇢</i><span>Ruta</span></button>
+    <button data-s="pre"><i>⚖</i><span>Pre-vuelo</span></button>
+    <button data-s="brief"><i>☰</i><span>Briefing</span></button>
+    <button data-s="normal"><i>✓</i><span>Checklist</span></button>
+    <button data-s="emerg" class="rojo"><i>!</i><span>Emerg.</span></button>
+    <button data-s="cartas"><i>▤</i><span>Cartas</span></button>
+    <button data-s="herr"><i>⚙</i><span>Más</span></button>
+  </aside>
+  <div id="centro">
+    <header id="barra">
+      <button id="b_avion" class="pill"></button>
+      <div id="b_ruta" class="ruta"></div>
+      <div class="reloj"><b id="r_utc">--:--</b><small>UTC</small></div>
+      <div class="reloj"><b id="r_loc">--:--</b><small>LOCAL</small></div>
+      <button id="b_crono" class="reloj boton"><b id="r_crono">00:00</b><small>CRONÓMETRO</small></button>
+      <button id="b_noche" class="pill" title="Día / noche">☾</button>
+    </header>
+    <main id="contenido">
 
-<!-- ============ 1 · RUTA ============ -->
-<section class="vista on" id="v_plan">
-  <div class="card">
-    <h2>Avión y ruta</h2>
-    <div class="fila">
-      <div><label>Avión</label><select id="avion"></select></div>
-      <div><label>Fecha</label><input id="fecha" type="date"></div>
-    </div>
-    <label>Ruta</label><select id="ruta"></select>
-    <div class="fila">
-      <div><label>Velocidad terrestre plan (kt)</label><input id="gs" type="number" inputmode="numeric"></div>
-      <div><label>Abrir carta a (NM del destino)</label><input id="umbral" type="number" inputmode="numeric"></div>
-    </div>
-  </div>
-  <div class="card">
-    <h2>Tramos</h2>
-    <table id="tramos"></table>
-    <p class="nota" id="fuentes"></p>
-  </div>
-</section>
+      <!-- ============ MAPA ============ -->
+      <section id="s_mapa" class="seccion mapa">
+        <div id="franja">
+          <div class="cel"><small>HACIA</small><b id="f_sig">—</b></div>
+          <div class="cel"><small>DIST</small><b id="f_dist">—</b><i>NM</i></div>
+          <div class="cel"><small>TC</small><b id="f_tc">—</b><i>°</i></div>
+          <div class="cel"><small>ETE</small><b id="f_ete">—</b></div>
+          <div class="cel"><small>DESTINO</small><b id="f_dest">—</b><i>NM</i></div>
+          <div class="cel"><small>ETA</small><b id="f_eta">—</b></div>
+          <div class="cel"><small>GS</small><b id="f_gs">—</b><i>kt</i></div>
+          <div class="cel fuente"><span id="f_fuente" class="tag">—</span></div>
+        </div>
+        <div id="lienzo"><canvas id="mapa"></canvas>
+          <div class="mbtn arriba"><button id="m_mas">+</button><button id="m_menos">−</button><button id="m_orient">N↑</button></div>
+          <div class="mbtn abajo"><button id="m_centrar" class="on">◎ Seguir</button></div>
+          <div id="m_aviso" class="m_aviso"></div>
+        </div>
+        <div id="dr">
+          <button id="b_despegue" class="btn verde">DESPEGUE</button>
+          <div id="dr_sobre" class="chips"></div>
+          <button class="btn gris chico" data-gs="-5">GS −5</button>
+          <button class="btn gris chico" data-gs="5">GS +5</button>
+          <button class="btn gris chico" id="b_cartaya">Carta llegada</button>
+          <button class="btn gris chico" id="b_fin">Terminar</button>
+        </div>
+      </section>
 
-<!-- ============ 2 · SALIDA ATC ============ -->
-<section class="vista" id="v_salida">
-  <div class="card">
-    <h2>Autorización ATC</h2>
-    <label>Autorizado a</label><input data-k="atc_lim" placeholder="Ej.: SPRU / NAV">
-    <label>Salida</label>
-    <div class="chips" data-grupo="atc_sal"><button class="chip">POSTERIOR</button><button class="chip">DIRECTA</button><button class="chip">OTRA</button></div>
-    <label>Viraje a la altura de seguridad</label>
-    <div class="chips" data-grupo="atc_vir"><button class="chip">IZQUIERDA</button><button class="chip">DERECHA</button></div>
-    <div class="fila3">
-      <div><label>Altitud (ft)</label><input data-k="atc_alt" inputmode="numeric"></div>
-      <div><label>Pista</label><input data-k="atc_pista" inputmode="numeric"></div>
-      <div><label>Transponder</label><input data-k="atc_xpdr" inputmode="numeric" maxlength="4"></div>
-    </div>
-    <div class="fila">
-      <div><label>Frecuencia salida</label><input data-k="atc_freq" inputmode="decimal"></div>
-      <div><label>QNH</label><input data-k="atc_qnh" inputmode="numeric"></div>
-    </div>
-    <label>Notas</label><textarea data-k="atc_notas"></textarea>
-    <button class="btn gris" onclick="borrar('atc_')">Borrar autorización</button>
-  </div>
-</section>
+      <!-- ============ PLAN: ruta, salida, llegada ============ -->
+      <section id="s_plan" class="seccion">
+        <div class="col2">
+          <div class="card">
+            <h2>Ruta del día</h2>
+            <div class="fila">
+              <div><label>Fecha</label><input id="fecha" type="date"></div>
+              <div><label>Ruta</label><select id="ruta"></select></div>
+            </div>
+            <div class="fila">
+              <div><label>GS plan (kt)</label><input id="gs" type="number" inputmode="numeric"></div>
+              <div><label>Abrir carta a (NM)</label><input id="umbral" type="number" inputmode="numeric"></div>
+            </div>
+            <table id="tramos" class="tabla"></table>
+            <p class="nota" id="fuentes"></p>
+          </div>
+          <div class="card">
+            <h2>Salida · autorización ATC</h2>
+            <div id="form_atc"></div>
+          </div>
+          <div class="card">
+            <h2>Llegada esperada · <span id="dest_nombre"></span></h2>
+            <p class="nota">La carta elegida se abre sola al acercarte al destino. Al aterrizar: «ATERRICÉ» → carta de tierra.</p>
+            <div class="chips" id="cartas_chips"></div>
+            <div class="fila" style="margin-top:10px">
+              <div class="dato"><small>ATIS</small><b id="ll_atis"></b></div>
+              <div class="dato"><small>Torre / Aprox.</small><b id="ll_twr"></b></div>
+            </div>
+            <label>Notas de llegada</label><textarea data-k="ll_notas"></textarea>
+            <button class="btn gris" id="b_verllegada">Ver carta ahora</button>
+          </div>
+        </div>
+      </section>
 
-<!-- ============ 3 · LLEGADA ============ -->
-<section class="vista" id="v_llegada">
-  <div class="card">
-    <h2>Llegada esperada · <span id="dest_nombre"></span></h2>
-    <p class="nota">Elige la carta que esperas. Se abrirá sola al acercarte al destino.</p>
-    <div class="chips" id="cartas_chips"></div>
-    <div class="fila" style="margin-top:8px">
-      <div class="dato"><small>ATIS</small><span id="ll_atis"></span></div>
-      <div class="dato"><small>Torre / Aprox.</small><span id="ll_twr"></span></div>
-    </div>
-    <label>Notas de llegada (pista esperada, entrada, etc.)</label><textarea data-k="ll_notas"></textarea>
-    <button class="btn gris" onclick="abrirCarta(false)">Ver carta ahora</button>
-  </div>
-  <div class="card">
-    <h2>Cartas guardadas en el iPad · <span id="cg_dest"></span></h2>
-    <p class="nota">Toca «Elegir» y escoge la foto de la carta (Fototeca o Archivos). Se guarda en la app y funciona sin internet. Hazlo dentro de la app instalada (icono de inicio), no en Safari.</p>
-    <table id="cargas"></table>
-    <button class="btn gris" onclick="otraCarta()">+ Agregar otra carta</button>
-    <input type="file" id="selector" accept="image/*" style="display:none">
-  </div>
-</section>
+      <!-- ============ SECCIONES CON PÁGINAS (del PDF) ============ -->
+      <section id="s_pre" class="seccion paginas"></section>
+      <section id="s_brief" class="seccion paginas"></section>
+      <section id="s_normal" class="seccion paginas"></section>
+      <section id="s_emerg" class="seccion paginas emerg"></section>
+      <section id="s_herr" class="seccion paginas"></section>
 
-<!-- ============ 4 · EN VUELO ============ -->
-<section class="vista" id="v_vuelo">
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <h2 style="margin:0">Hacia <span id="sig_nombre"></span></h2>
-      <span class="tag" id="fuente_pos">—</span>
-    </div>
-    <div class="fila3" style="margin-top:10px">
-      <div class="dato"><small>Dist. siguiente</small><span class="grande" id="d_sig">—</span> NM</div>
-      <div class="dato"><small>Rumbo (TC)</small><span class="grande" id="tc_sig">—</span>°</div>
-      <div class="dato"><small>Llega en</small><span class="grande" id="ete_sig">—</span> min</div>
-    </div>
-    <div class="fila3" style="margin-top:10px">
-      <div class="dato"><small>A destino</small><b id="d_dest">—</b> NM</div>
-      <div class="dato"><small>ETA destino</small><b id="eta_dest">—</b></div>
-      <div class="dato"><small>Volando</small><b id="t_vuelo">—</b></div>
-    </div>
+      <!-- ============ CARTAS ============ -->
+      <section id="s_cartas" class="seccion">
+        <div class="card">
+          <h2>Cartas guardadas en este iPad</h2>
+          <p class="nota">«Elegir» → escoge la foto de la carta en Fototeca o Archivos. Queda guardada en la app y funciona sin internet. Hazlo dentro de la app instalada (icono de inicio). Cartas Jeppesen de la escuela: confirmar vigencia (AIP/NOTAM).</p>
+          <div id="cartas_lista"></div>
+          <input type="file" id="selector" accept="image/*" style="display:none">
+        </div>
+      </section>
+    </main>
   </div>
-  <canvas id="mapa"></canvas>
-  <div class="card" style="margin-top:12px">
-    <h2>Corregir posición estimada</h2>
-    <p class="nota">Sin GPS la posición es estimada con la hora de despegue y la velocidad plan. Toca el punto cuando pases sobre él.</p>
-    <div class="chips" id="sobre_chips"></div>
-    <div class="fila" style="margin-top:8px">
-      <button class="btn gris" onclick="ajGS(-5)">GS −5 kt</button>
-      <button class="btn gris" onclick="ajGS(5)">GS +5 kt</button>
-    </div>
-  </div>
-  <button class="btn verde" id="b_despegue" onclick="despegue()">DESPEGUE (empezar)</button>
-  <button class="btn gris" onclick="abrirCarta(false)">Carta de llegada</button>
-  <button class="btn gris" onclick="simular()">Simular vuelo en tierra (×30)</button>
-  <button class="btn rojo" onclick="terminar()">Terminar vuelo</button>
-  <p class="nota">Ayuda de orientación. No reemplaza la navegación ni las cartas vigentes (AIP/NOTAM). Posición estimada = cálculo, no GPS.</p>
-</section>
-</main>
-
-<div id="overlay">
-  <div class="barra"><span id="ov_tit">Carta</span><button id="b_tierra" onclick="cartaTierra(false)" style="background:#fff;color:var(--rojo)">ATERRICÉ → carta de tierra</button><button onclick="cerrarCarta()">Cerrar</button></div>
-  <div class="scroll"><img id="ov_img" alt=""></div>
 </div>
 
+<div id="overlay">
+  <div class="barra"><span id="ov_tit">Carta</span>
+    <button id="b_tierra">ATERRICÉ → carta de tierra</button>
+    <button id="ov_cerrar">Cerrar</button></div>
+  <div class="scroll"><img id="ov_img" alt=""></div>
+</div>
+<div id="menu_avion" class="modal"><div class="caja">
+  <h2>Avión</h2><div id="lista_aviones"></div>
+  <button class="btn gris" onclick="this.closest('.modal').classList.remove('on')">Cerrar</button>
+</div></div>
+
 <script src="datos.js"></script>
+<script src="contenido.js"></script>
+<script src="mapa.js"></script>
 <script src="app.js"></script>
+<script src="pyb.js"></script>
+<script src="paginas.js"></script>
+<script src="especiales.js"></script>
+<script src="mapa_vista.js"></script>
 </body>
 </html>
