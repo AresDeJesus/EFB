@@ -114,8 +114,10 @@ function marcarSiguiente(lista) {
 
 // ---------- páginas interactivas ----------
 const ESPECIALES = {
-  atc: { html: () => `<div class="card">${FORM_ATC}</div>` },
-  atis: { html: () => `<div class="card">
+  atc: { html: () => selectorEscritura("atc") + (S.escritura === "lapiz" ? hojaLapizHTML("atc") : `<div class="card">${FORM_ATC}</div>`),
+         activar: (el) => { const h = el.querySelector(".hoja-lapiz"); if (h) activarHojaLapiz(h); } },
+  atis: { activar: (el) => { const h = el.querySelector(".hoja-lapiz"); if (h) activarHojaLapiz(h); },
+          html: () => selectorEscritura("atis") + (S.escritura === "lapiz" ? hojaLapizHTML("atis") : `<div class="card">
       <div class="fila"><div><label>Información</label><input data-k="atis_info"></div><div><label>Hora</label><input data-k="atis_hora" inputmode="numeric"></div></div>
       <div class="fila"><div><label>Viento</label><input data-k="atis_viento"></div><div><label>Visibilidad</label><input data-k="atis_vis"></div></div>
       <div class="fila"><div><label>Nubes</label><input data-k="atis_nubes"></div><div><label>Temp / rocío</label><input data-k="atis_temp"></div></div>
@@ -124,7 +126,7 @@ const ESPECIALES = {
       <label>Circuito</label><div class="chips" data-grupo="atis_circ"><button class="chip">IZQUIERDA</button><button class="chip">DERECHA</button></div>
       <label>Tramo</label><div class="chips" data-grupo="atis_tramo"><button class="chip">VIENTO</button><button class="chip">BASE</button><button class="chip">FINAL</button></div>
       <label>Notas</label><textarea data-k="atis_notas"></textarea>
-      <button class="btn gris" data-borrar="atis_">Borrar ATIS</button></div>` },
+      <button class="btn gris" data-borrar="atis_">Borrar ATIS</button></div>`) },
   cartas: { html: () => `<button class="btn" onclick="irA('cartas')">Abrir cartas guardadas</button>` },
   borrador: {
     html: () => `<div class="card"><p class="nota">Escribe con el dedo o el lápiz. Se guarda solo.</p>
