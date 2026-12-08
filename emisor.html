@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b0f14">
+<title>EFB · GPS del celular</title>
+<style>
+  body{margin:0;background:#0b0f14;color:#e8edf2;font:17px -apple-system,Segoe UI,sans-serif;padding:22px env(safe-area-inset-right) 30px env(safe-area-inset-left)}
+  main{max-width:480px;margin:auto;padding:0 18px}
+  h1{font-size:22px;margin:0 0 6px}
+  .nota{color:#93a1b0;font-size:14px;line-height:1.4}
+  button{width:100%;font:700 20px -apple-system,Segoe UI;padding:18px;border:0;border-radius:14px;margin:14px 0;background:#2f9e44;color:#fff}
+  button.parar{background:#c92a2a}
+  #estado{font-size:26px;font-weight:800;margin:18px 0 4px}
+  .datos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .datos div{background:#141b24;border-radius:12px;padding:10px}
+  .datos b{display:block;font-size:24px}
+  .datos span{color:#93a1b0;font-size:12px;text-transform:uppercase}
+  .error{color:#ff8787}
+</style>
+</head>
+<body>
+<main>
+  <h1>📱 GPS del celular → iPad</h1>
+  <p class="nota">Este celular envía su posición al EFB del iPad por internet, cifrada (solo el iPad vinculado puede leerla).</p>
+  <div id="estado">Detenido</div>
+  <p class="nota" id="detalle"></p>
+  <button id="b">Empezar a enviar</button>
+  <div class="datos">
+    <div><span>Precisión</span><b id="d_acc">—</b></div>
+    <div><span>Velocidad</span><b id="d_kt">—</b></div>
+    <div><span>Enviados</span><b id="d_n">0</b></div>
+    <div><span>Último envío</span><b id="d_ult">—</b></div>
+  </div>
+  <p class="nota"><b>Importante:</b> deja esta página abierta y la pantalla encendida. Si bloqueas el celular o cambias de app, Safari deja de dar la ubicación y el iPad vuelve a la posición estimada. Conéctalo a un cargador si puedes.</p>
+  <p class="nota">Ayuda a la navegación, no reemplaza la navegación visual ni las cartas vigentes.</p>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const b64 = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const deb64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const [tema, clave] = location.hash.slice(1).split(".");
+let llave = null, vigia = null, timer = null, wake = null, ultimo = null, enviado = null, n = 0;
+
+if (!tema || !clave) {
+  $("estado").textContent = "Enlace incompleto";
+  $("detalle").innerHTML = '<span class="error">Abre esta página con el enlace que te da el iPad (Ruta → GPS del celular → Enviar enlace).</span>';
+  $("b").style.display = "none";
+}
+
+async function cifrar(obj) {
+  if (!llave) llave = await crypto.subtle.importKey("raw", deb64(clave), "AES-GCM", false, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, llave, new TextEncoder().encode(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+  return b64(out);
+}
+
+async function enviar() {
+  if (!ultimo || ultimo === enviado) return;
+  const p = ultimo; enviado = p;
+  try {
+    const r = await fetch(`https://ntfy.sh/${tema}?cache=no&firebase=no`, { method: "POST", body: await cifrar(p) });
+    if (!r.ok) throw new Error(r.status === 429 ? "demasiados envíos (429), espera unos segundos" : "error " + r.status);
+    n++; $("d_n").textContent = n; $("d_ult").textContent = new Date().toLocaleTimeString().slice(0, 8);
+    $("estado").textContent = "✅ Enviando"; $("detalle").textContent = "El iPad debería mostrar «GPS CEL».";
+  } catch (e) {
+    $("estado").textContent = "⚠️ Sin conexión";
+    $("detalle").innerHTML = `<span class="error">${e.message || e}. Sigue intentando…</span>`;
+  }
+}
+
+async function empezar() {
+  vigia = navigator.geolocation.watchPosition((pos) => {
+    const c = pos.coords;
+    ultimo = { lat: +c.latitude.toFixed(6), lon: +c.longitude.toFixed(6), acc: Math.round(c.accuracy),
+               kt: c.speed == null ? null : +(c.speed * 1.94384).toFixed(1), trk: c.heading == null || isNaN(c.heading) ? null : Math.round(c.heading),
+               alt: c.altitude == null ? null : Math.round(c.altitude * 3.28084), t: pos.timestamp };
+    $("d_acc").textContent = ultimo.acc + " m";
+    $("d_kt").textContent = ultimo.kt == null ? "—" : Math.round(ultimo.kt) + " kt";
+  }, (e) => {
+    $("estado").textContent = "⚠️ Sin ubicación";
+    $("detalle").innerHTML = `<span class="error">${e.code === 1 ? "Permiso negado: Ajustes → Privacidad → Localización → Safari → «Al usar la app» y ubicación exacta." : e.message}</span>`;
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  timer = setInterval(enviar, 5000);                       // ntfy.sh admite ~1 mensaje cada 5 s
+  try { wake = await navigator.wakeLock.request("screen"); } catch (e) {}
+  $("estado").textContent = "Buscando GPS…"; $("b").textContent = "Detener"; $("b").classList.add("parar");
+}
+function parar() {
+  navigator.geolocation.clearWatch(vigia); clearInterval(timer); vigia = timer = null;
+  if (wake) wake.release().catch(() => {}); wake = null;
+  $("estado").textContent = "Detenido"; $("detalle").textContent = ""; $("b").textContent = "Empezar a enviar"; $("b").classList.remove("parar");
+}
+$("b").onclick = () => (timer ? parar() : empezar());
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState === "visible" && timer && !wake) try { wake = await navigator.wakeLock.request("screen"); } catch (e) {}
+  if (document.visibilityState === "hidden") wake = null;
+});
+</script>
+</body>
+</html>

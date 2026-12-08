@@ -46,6 +46,18 @@ const MapaVista = (() => {
     dibujarRuta(P, C, e);
     dibujarAvion(P, C, e, rot);
     escala(C, W, H);
+    if (e.viento && e.viento.vel) {        // flecha de viento (hacia dónde sopla), gira con el mapa
+      const cxp = 46, cyp = 70, a = rad(e.viento.dir + 180 - rot);
+      cx.fillStyle = "#111827d9"; cx.beginPath(); cx.arc(cxp, cyp, 34, 0, 7); cx.fill();
+      cx.save(); cx.translate(cxp, cyp); cx.rotate(a);
+      cx.strokeStyle = "#7fd4ff"; cx.fillStyle = "#7fd4ff"; cx.lineWidth = 4;
+      cx.beginPath(); cx.moveTo(0, 20); cx.lineTo(0, -12); cx.stroke();
+      cx.beginPath(); cx.moveTo(0, -22); cx.lineTo(8, -8); cx.lineTo(-8, -8); cx.closePath(); cx.fill();
+      cx.restore();
+      cx.font = "900 14px -apple-system,Segoe UI"; cx.lineWidth = 3.5; cx.strokeStyle = "#000c";
+      const t = `${String(Math.round(e.viento.dir)).padStart(3, "0")}°/${Math.round(e.viento.vel)} kt`;
+      cx.strokeText(t, 12, cyp + 52); cx.fillStyle = "#7fd4ff"; cx.fillText(t, 12, cyp + 52);
+    }
     if (rumboArriba) { cx.fillStyle = C.txt; cx.font = "bold 13px -apple-system,Segoe UI"; cx.fillText("RUMBO ARRIBA " + String(Math.round(rot)).padStart(3, "0") + "°", 12, 22); }
   }
 
@@ -134,16 +146,16 @@ const MapaVista = (() => {
     const [x, y] = P(e.pos.lat, e.pos.lon);
     // línea de rumbo 5 min por delante
     const nm5 = e.gs * 5 / 60, a = rad(e.trk - rot);
-    cx.strokeStyle = e.fuente === "GPS" ? C.verde : C.ambar; cx.lineWidth = 2.5; cx.setLineDash([4, 5]);
+    cx.strokeStyle = /^GPS/.test(e.fuente) ? C.verde : C.ambar; cx.lineWidth = 2.5; cx.setLineDash([4, 5]);
     cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + Math.sin(a) * nm5 / nmPx, y - Math.cos(a) * nm5 / nmPx); cx.stroke(); cx.setLineDash([]);
     cx.save(); cx.translate(x, y); cx.rotate(a); cx.scale(1.6, 1.6);
-    cx.fillStyle = e.fuente === "GPS" ? C.verde : C.ambar; cx.strokeStyle = "#fff"; cx.lineWidth = 1.6;
+    cx.fillStyle = /^GPS/.test(e.fuente) ? C.verde : C.ambar; cx.strokeStyle = "#fff"; cx.lineWidth = 1.6;
     cx.beginPath();
     cx.moveTo(0, -18); cx.lineTo(3, -6); cx.lineTo(16, 0); cx.lineTo(16, 4); cx.lineTo(3, 1); cx.lineTo(2, 11);
     cx.lineTo(7, 15); cx.lineTo(7, 18); cx.lineTo(0, 16); cx.lineTo(-7, 18); cx.lineTo(-7, 15); cx.lineTo(-2, 11);
     cx.lineTo(-3, 1); cx.lineTo(-16, 4); cx.lineTo(-16, 0); cx.lineTo(-3, -6); cx.closePath(); cx.fill(); cx.stroke();
     cx.restore();
-    if (e.fuente !== "GPS") {
+    if (!/^GPS/.test(e.fuente)) {
       cx.font = "900 12px -apple-system,Segoe UI"; cx.lineWidth = 3.5; cx.strokeStyle = "#000c"; cx.strokeText("POSICIÓN ESTIMADA", x + 30, y + 36); cx.fillStyle = C.ambar; cx.fillText("POSICIÓN ESTIMADA", x + 30, y + 36);
     }
   }

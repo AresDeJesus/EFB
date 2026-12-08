@@ -145,3 +145,11 @@ body.noche #overlay img{filter:invert(.9) hue-rotate(180deg) brightness(.95)}
   .col2{grid-template-columns:1fr 1fr}
   .col2 .card:first-child{grid-row:span 2}
 }
+#lado button.alerta{color:#ff8a80;opacity:1;box-shadow:inset 0 0 0 2px var(--rojo)}
+#overlay #b_desp{background:var(--verde);color:#fff}
+#ov_msg{background:#111827;color:#ffd27a;font-size:14px;font-weight:700;padding:0 12px}
+#ov_msg:not(:empty){padding:7px 12px}
+#ov_marco{position:relative}
+#ov_avion{position:absolute;display:none;width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-bottom:34px solid #e0218a;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff);pointer-events:none}
+
+.pill.fase{background:#8a6a1f;font-size:15px}.pill.fase.vuelo{background:var(--verde)}

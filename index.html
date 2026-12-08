@@ -29,6 +29,8 @@
   <div id="centro">
     <header id="barra">
       <button id="b_avion" class="pill"></button>
+      <button id="b_fase" class="pill fase">▣ EN TIERRA</button>
+        <button id="b_cel" class="pill fase" style="display:none">📱 —</button>
       <div id="b_ruta" class="ruta"></div>
       <div class="reloj"><b id="r_utc">--:--</b><small>UTC</small></div>
       <div class="reloj"><b id="r_loc">--:--</b><small>LOCAL</small></div>
@@ -46,7 +48,9 @@
           <div class="cel"><small>ETE</small><b id="f_ete">—</b></div>
           <div class="cel"><small>DESTINO</small><b id="f_dest">—</b><i>NM</i></div>
           <div class="cel"><small>ETA</small><b id="f_eta">—</b></div>
+          <div class="cel"><small>HDG</small><b id="f_hdg">—</b><i>°</i></div>
           <div class="cel"><small>GS</small><b id="f_gs">—</b><i>kt</i></div>
+          <div class="cel"><small>VIENTO</small><b id="f_viento">—</b></div>
           <div class="cel fuente"><span id="f_fuente" class="tag">—</span></div>
         </div>
         <div id="lienzo"><canvas id="mapa"></canvas>
@@ -55,11 +59,11 @@
           <div id="m_aviso" class="m_aviso"></div>
         </div>
         <div id="dr">
-          <button id="b_despegue" class="btn verde">DESPEGUE</button>
+          <button id="b_despegue" class="btn verde">✈ EN VUELO (despegue)</button>
           <div id="dr_sobre" class="chips"></div>
-          <button class="btn gris chico" data-gs="-5">GS −5</button>
-          <button class="btn gris chico" data-gs="5">GS +5</button>
-          <button class="btn gris chico" id="b_cartaya">Carta llegada</button>
+          <button class="btn gris chico" data-gs="-5">Vel −5</button>
+          <button class="btn gris chico" data-gs="5">Vel +5</button>
+          <button class="btn gris chico" id="b_cartaya">Abrir carta llegada</button>
           <button class="btn gris chico" id="b_fin">Terminar</button>
         </div>
       </section>
@@ -74,11 +78,37 @@
               <div><label>Ruta</label><select id="ruta"></select></div>
             </div>
             <div class="fila">
-              <div><label>GS plan (kt)</label><input id="gs" type="number" inputmode="numeric"></div>
+              <div><label>Velocidad plan TAS (kt)</label><input id="gs" type="number" inputmode="numeric"></div>
               <div><label>Abrir carta a (NM)</label><input id="umbral" type="number" inputmode="numeric"></div>
             </div>
+            <div class="fila">
+              <div><label>Altitud crucero (ft)</label><input id="alt" type="number" inputmode="numeric"></div>
+              <div><label>Hora de salida (local)</label><input id="hsal" type="time"></div>
+            </div>
+            <label>Reglas</label><select id="reglas"><option>VFR</option><option>IFR</option></select>
+            <div id="alt_avisos" style="margin-top:10px"></div>
             <table id="tramos" class="tabla"></table>
             <p class="nota" id="fuentes"></p>
+          </div>
+          <div class="card">
+            <h2>Viento de la ruta</h2>
+            <p class="nota" id="v_estado"></p>
+            <table class="tabla" id="v_tabla"></table>
+            <button class="btn" id="b_viento">Descargar / actualizar viento</button>
+            <label style="display:flex;gap:10px;align-items:center;text-transform:none;font-size:15px"><input type="checkbox" id="v_usar" style="width:26px;height:26px"> Usar el pronóstico para GS, rumbo y tiempos</label>
+            <label style="display:flex;gap:10px;align-items:center;text-transform:none;font-size:15px"><input type="checkbox" id="vm_on" style="width:26px;height:26px"> Usar viento manual (ATIS / Windy / AeroWeather)</label>
+            <div class="fila"><div><label>Viento de (°)</label><input id="vm_dir" inputmode="numeric"></div><div><label>Velocidad (kt)</label><input id="vm_vel" inputmode="numeric"></div></div>
+            <button class="btn gris" id="b_windy">Ver la ruta en Windy</button>
+            <p class="nota">Descárgalo con internet el día del vuelo (en tierra). Es pronóstico de modelo (Open-Meteo), no observación: compara con METAR/ATIS y corrige con el viento manual si no cuadra. Rumbos verdaderos.</p>
+          </div>
+          <div class="card">
+            <h2>GPS del celular</h2>
+            <p class="nota">Tu iPad no tiene GPS. Tu celular sí: envía su posición por internet al iPad y el avión se mueve solo. La ubicación va cifrada (el relé ntfy.sh no puede leerla ni la guarda).</p>
+            <p class="nota" id="e_estado"></p>
+            <label style="display:flex;gap:10px;align-items:center;text-transform:none;font-size:15px"><input type="checkbox" id="e_on" style="width:26px;height:26px"> Recibir la ubicación del celular</label>
+            <div class="fila"><button class="btn" id="e_enviar">Enviar enlace al celular</button><button class="btn gris" id="e_copiar">Copiar enlace</button></div>
+            <p class="nota">1) Toca «Enviar enlace» → AirDrop o WhatsApp a tu celular. 2) Ábrelo en Safari del celular → «Empezar a enviar» → permitir ubicación. 3) Deja la página abierta y la pantalla encendida. Si se pierde la señal, el iPad vuelve solo a la posición estimada.</p>
+            <button class="btn gris chico" id="e_nuevo">Crear enlace nuevo</button>
           </div>
           <div class="card">
             <h2>Salida · autorización ATC</h2>
@@ -120,9 +150,12 @@
 
 <div id="overlay">
   <div class="barra"><span id="ov_tit">Carta</span>
-    <button id="b_tierra">ATERRICÉ → carta de tierra</button>
+    <button id="b_desp">✈ EN VUELO → quitar carta</button>
+    <button id="b_tierra">▣ EN TIERRA → carta de tierra</button>
+    <button id="b_calib">Ubicar avión</button>
     <button id="ov_cerrar">Cerrar</button></div>
-  <div class="scroll"><img id="ov_img" alt=""></div>
+  <div id="ov_msg"></div>
+  <div class="scroll"><div id="ov_marco"><img id="ov_img" alt=""><div id="ov_avion"></div></div></div>
 </div>
 <div id="menu_avion" class="modal"><div class="caja">
   <h2>Avión</h2><div id="lista_aviones"></div>
@@ -137,5 +170,6 @@
 <script src="paginas.js"></script>
 <script src="especiales.js"></script>
 <script src="mapa_vista.js"></script>
+<script src="enlace.js"></script>
 </body>
 </html>
