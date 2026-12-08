@@ -183,7 +183,8 @@ function pintarMas() {
   const herr = pag("herr").filter((p) => p.id !== "cartas" && p.id !== "inicio").map((p) => tile(ICON[p.id] || "•", p.corto || p.titulo, p.sub, "herr:" + p.id));
   const ini = pag("herr").find((p) => p.id === "inicio");
   if (ini) herr.push(tile("ℹ", "Portada y aviso", "Qué incluye este EFB", "herr:inicio"));
-  const diag = `${innerWidth}×${innerHeight} · pantalla ${screen.width}×${screen.height} · ×${window.devicePixelRatio} · ${navigator.standalone ? "app" : "Safari"}${document.documentElement.classList.contains("ios-corto") ? " · corto" : ""}`;
+  const sa = (() => { const t = document.createElement("div"); t.style.cssText = "position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top)"; document.body.appendChild(t); const v = parseFloat(getComputedStyle(t).paddingTop) || 0; t.remove(); return v; })();
+  const diag = `${innerWidth}×${innerHeight} · hora ${sa}px · pantalla ${screen.width}×${screen.height} · ×${window.devicePixelRatio} · ${navigator.standalone ? "app" : "Safari"}${document.documentElement.classList.contains("ios-corto") ? " · corto" : ""}`;
   $("mas_tiles").innerHTML = `<p class="nota" style="margin:0 2px 4px;text-align:right">EFB Vuelo · versión ${APP_VERSION}<br><small>${diag}</small></p><h2 class="grupo" style="margin-top:4px">Antes del vuelo</h2><div class="rejilla">${antes.join("")}</div>
     <h2 class="grupo">Herramientas</h2><div class="rejilla">${herr.join("")}</div>`;
   $("mas_tiles").querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => {
@@ -191,6 +192,16 @@ function pintarMas() {
   });
 }
 $("mas_avion").onclick = () => $("menu_avion").classList.add("on");
+// ---------- espacio extra arriba: el iPad difumina lo que queda cerca de la hora en la app de inicio ----------
+function aplicarExtraArriba() {
+  const v = Math.max(0, Math.min(96, +S.extraArriba || 0));
+  document.documentElement.style.setProperty("--extra-top", v + "px");
+  if ($("aj_valor")) $("aj_valor").textContent = v + " px";
+  if (typeof MapaVista !== "undefined") setTimeout(() => MapaVista.redibujar(), 50);
+}
+$("aj_bajar").onclick = () => { S.extraArriba = Math.min(96, (+S.extraArriba || 0) + 8); guardar(); aplicarExtraArriba(); };
+$("aj_subir").onclick = () => { S.extraArriba = Math.max(0, (+S.extraArriba || 0) - 8); guardar(); aplicarExtraArriba(); };
+aplicarExtraArriba();
 // forzar la última versión de GitHub: borra la copia guardada de la app (NO borra cartas, checklists ni notas)
 $("mas_actualizar").onclick = async () => {
   if (!navigator.onLine) return alert("Necesitas internet para actualizar.");
@@ -638,7 +649,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v18";
+const APP_VERSION = "v19";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.
