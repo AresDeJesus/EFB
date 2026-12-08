@@ -195,7 +195,7 @@ h2.grupo{font-size:12.5px;letter-spacing:.07em;text-transform:uppercase;color:va
 /* En la app de inicio de iOS con barra de estado translúcida, height:100% deja una franja vacía abajo
    del alto de la barra de estado. Fijar la app a los 4 bordes de la pantalla lo evita. */
 html{background:#080b10}
-#app{position:fixed;top:0;right:0;bottom:0;left:0;height:auto}
+#app{position:relative}   /* alto exacto puesto por altoPantalla() (app.js) */
 /* ===== v12: escribir con lápiz (ATC / ATIS) ===== */
 .segmento{display:flex;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:3px;margin-bottom:12px;max-width:420px}
 .segmento button{flex:1;border:0;background:none;color:var(--txt);font-weight:800;font-size:16px;padding:11px;border-radius:9px}
@@ -218,3 +218,7 @@ html.ios-corto #lado{padding-bottom:4px}
 html.ios-corto #dr{padding-bottom:8px}
 html.ios-corto .ov_zoom{bottom:12px}
 @media (orientation:landscape){ html.ios-corto #lado{padding-bottom:8px} }
+/* ===== v17: barras nítidas en el iPad =====
+   En la captura del iPad, las barras fijas (arriba y abajo) salían borrosas y lo que se desliza (las páginas)
+   nítido: Safari rasterizaba las barras a menor resolución. Cada barra va en su propia capa, como las páginas. */
+#barra,#lado,#dr,#franja{transform:translateZ(0);-webkit-transform:translateZ(0);backface-visibility:hidden;-webkit-font-smoothing:antialiased}

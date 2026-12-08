@@ -183,7 +183,8 @@ function pintarMas() {
   const herr = pag("herr").filter((p) => p.id !== "cartas" && p.id !== "inicio").map((p) => tile(ICON[p.id] || "•", p.corto || p.titulo, p.sub, "herr:" + p.id));
   const ini = pag("herr").find((p) => p.id === "inicio");
   if (ini) herr.push(tile("ℹ", "Portada y aviso", "Qué incluye este EFB", "herr:inicio"));
-  $("mas_tiles").innerHTML = `<p class="nota" style="margin:0 2px 4px;text-align:right">EFB Vuelo · versión ${APP_VERSION}</p><h2 class="grupo" style="margin-top:4px">Antes del vuelo</h2><div class="rejilla">${antes.join("")}</div>
+  const diag = `${innerWidth}×${innerHeight} · pantalla ${screen.width}×${screen.height} · ×${window.devicePixelRatio} · ${navigator.standalone ? "app" : "Safari"}${document.documentElement.classList.contains("ios-corto") ? " · corto" : ""}`;
+  $("mas_tiles").innerHTML = `<p class="nota" style="margin:0 2px 4px;text-align:right">EFB Vuelo · versión ${APP_VERSION}<br><small>${diag}</small></p><h2 class="grupo" style="margin-top:4px">Antes del vuelo</h2><div class="rejilla">${antes.join("")}</div>
     <h2 class="grupo">Herramientas</h2><div class="rejilla">${herr.join("")}</div>`;
   $("mas_tiles").querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => {
     const [sec, pid] = b.dataset.acc.split(":"); irA(sec, pid);
@@ -637,7 +638,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v16";
+const APP_VERSION = "v17";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.
