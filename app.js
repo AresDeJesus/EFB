@@ -193,7 +193,13 @@ function pintarMas() {
 }
 $("mas_avion").onclick = () => $("menu_avion").classList.add("on");
 // ---------- espacio extra arriba: el iPad difumina lo que queda cerca de la hora en la app de inicio ----------
+// Medido por el usuario en su iPad 10 (app de inicio): con 24 px la barra queda fuera del desenfoque.
+const EXTRA_ARRIBA_INICIO = 24;
 function aplicarExtraArriba() {
+  if (S.extraArriba === undefined || S.extraArriba === null) {
+    const instalada = navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+    S.extraArriba = instalada ? EXTRA_ARRIBA_INICIO : 0;    // en Safari no hace falta
+  }
   const v = Math.max(0, Math.min(96, +S.extraArriba || 0));
   document.documentElement.style.setProperty("--extra-top", v + "px");
   if ($("aj_valor")) $("aj_valor").textContent = v + " px";
@@ -649,7 +655,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v19";
+const APP_VERSION = "v20";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.
