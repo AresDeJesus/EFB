@@ -183,7 +183,7 @@ function pintarMas() {
   const herr = pag("herr").filter((p) => p.id !== "cartas" && p.id !== "inicio").map((p) => tile(ICON[p.id] || "•", p.corto || p.titulo, p.sub, "herr:" + p.id));
   const ini = pag("herr").find((p) => p.id === "inicio");
   if (ini) herr.push(tile("ℹ", "Portada y aviso", "Qué incluye este EFB", "herr:inicio"));
-  $("mas_tiles").innerHTML = `<h2 class="grupo" style="margin-top:4px">Antes del vuelo</h2><div class="rejilla">${antes.join("")}</div>
+  $("mas_tiles").innerHTML = `<p class="nota" style="margin:0 2px 4px;text-align:right">EFB Vuelo · versión ${APP_VERSION}</p><h2 class="grupo" style="margin-top:4px">Antes del vuelo</h2><div class="rejilla">${antes.join("")}</div>
     <h2 class="grupo">Herramientas</h2><div class="rejilla">${herr.join("")}</div>`;
   $("mas_tiles").querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => {
     const [sec, pid] = b.dataset.acc.split(":"); irA(sec, pid);
@@ -628,5 +628,29 @@ setInterval(tick, 1000);
 async function mantenerPantalla() { try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (_) {} }
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+// versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
+const APP_VERSION = "v14";
+// ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
+// iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
+// una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.
+function altoPantalla() {
+  const instalada = navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  let h = window.innerHeight;
+  if (instalada && screen.width && screen.height) {
+    const vertical = matchMedia("(orientation: portrait)").matches;
+    const fisico = vertical ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    if (fisico > h && fisico - h <= 60) h = fisico;            // solo el hueco de la barra de estado (no Split View / Stage Manager)
+  }
+  for (const id of ["app", "overlay"]) { const el = $(id); if (el) { el.style.bottom = "auto"; el.style.height = h + "px"; } }
+  document.documentElement.style.setProperty("--alto", h + "px");
+}
+altoPantalla();
+window.addEventListener("resize", altoPantalla);
+window.addEventListener("orientationchange", () => setTimeout(altoPantalla, 300));
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
+  // cuando GitHub tiene una versión nueva, el iPad la instala y se recarga solo una vez (no hace falta cerrar la app)
+  let recargado = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!recargado && !S.t0) { recargado = true; location.reload(); } });
+}
 window.addEventListener("load", () => { irA(S.seccion || "mapa"); tick(); });

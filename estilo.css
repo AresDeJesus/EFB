@@ -111,7 +111,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--cian)}
 #dr .btn{width:auto;margin:0;padding:12px 18px;white-space:nowrap}
 #dr .chips{flex-wrap:nowrap}
 /* ---------- overlay de cartas y modales ---------- */
-#overlay{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column}
+#overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:#000;z-index:50;display:none;flex-direction:column}
 #overlay.on{display:flex}
 #overlay .barra{display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--rojo);color:#fff;font-weight:800}
 #overlay .barra span{flex:1;font-size:17px}
@@ -206,3 +206,10 @@ html{background:#080b10}
 .hl-solo{display:flex;align-items:center;gap:8px;margin:0 0 0 6px;text-transform:none;font-size:15px;color:var(--txt);letter-spacing:0}
 .hl-solo input{width:24px;height:24px}
 .hl-solo small{color:var(--sub);font-weight:600}
+/* ===== v13: barra de abajo pegada al borde en vertical (iPad 10 con barra de inicio) ===== */
+@media (orientation:portrait){
+  #lado{padding-top:6px;padding-bottom:max(6px,calc(env(safe-area-inset-bottom) - 8px))}
+  #lado button{padding:6px 2px 4px}
+}
+#barra{min-height:calc(env(safe-area-inset-top) + 54px);padding-top:calc(env(safe-area-inset-top) + 10px);padding-bottom:8px}
+.modal{height:var(--alto,100%);bottom:auto}
