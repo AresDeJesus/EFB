@@ -1680,54 +1680,57 @@ window.CONTENIDO = {
      "fuente": null,
      "bloques": [
       {
-       "tipo": "campos",
-       "campos": [
-        {
-         "k": "b2_pista",
-         "label": "Pista / viento"
-        },
-        {
-         "k": "b2_qnh",
-         "label": "QNH / transponder"
-        },
-        {
-         "k": "b2_rumbo",
-         "label": "Rumbo y altura segura"
-        }
-       ]
-      },
-      {
-       "tipo": "tabla",
-       "titulo": "PISTAS",
-       "cols": [
-        "Aeródromo",
-        "Pista (dimensiones)"
-       ],
-       "filas": [
+       "tipo": "checklist",
+       "titulo": "BEFORE TAKEOFF BRIEFING",
+       "items": [
         [
-         "SPYO Pacasmayo",
-         "1000 m × 18 m"
+         "Condiciones de viento",
+         "Manga de viento · prepare despegue"
         ],
         [
-         "SPRU Trujillo",
-         "3024 m × 45 m"
+         "Condiciones de pista",
+         "Pista asfaltada · obstáculo de los cerros"
         ],
         [
-         "SPHI Chiclayo",
-         "2519 m × 45 m"
+         "Distancia de pista",
+         "SPYO 1000 × 18 m · SPRU 3024 × 45 m · SPHI 2519 × 45 m"
+        ],
+        [
+         "Procedimientos normales",
+         "Vr 50 · Vy 67 · flujo y checklist de 300 ft AGL · altura de seguridad y rumbo · checklist de 1000 ft AGL"
         ]
        ]
       },
       {
-       "tipo": "texto",
-       "titulo": "NORMAL",
-       "html": "<p>Vr 50 · Vy 67 · flujo y checklist a 300 ft AGL · altura de seguridad y rumbo · checklist de 1000 ft AGL.</p>"
-      },
-      {
-       "tipo": "aviso",
-       "titulo": "EMERGENCIAS DE DESPEGUE",
-       "nivel": "rojo",
-       "html": "<p><b>1. En la carrera de despegue:</b> Throttle IDLE · Mixture IDLE CUT-OFF · Frenos.</p><p><b>2. En el aire, debajo de la altura de seguridad (pista remanente):</b> Throttle IDLE · Mixture IDLE CUT-OFF · Full flaps · V glide.</p><p><b>3. Encima de la altura de seguridad (sin pista):</b> V glide · Mixture y Throttle IDLE · IGN OFF · viraje a la zona libre elegida.</p><p>Quién tiene los mandos y quién el extintor · salidas de emergencia · se evacúa al oír <b>EVACUAR</b>, hacia atrás.</p>"
+       "tipo": "checklist",
+       "titulo": "PROCEDIMIENTOS DE EMERGENCIA",
+       "rojo": true,
+       "items": [
+        [
+         "Mando y extintor",
+         "Quién tiene el mando de la aeronave y quién se encarga del extintor"
+        ],
+        [
+         "Puertas y salidas",
+         "Señalar y ubicar puertas y salidas de emergencia"
+        ],
+        [
+         "Evacuación",
+         "Al oír la palabra EVACUAR, hacia la parte trasera de la aeronave"
+        ],
+        [
+         "1. En la carrera de despegue",
+         "Throttle IDLE · Mixture IDLE · Frenos"
+        ],
+        [
+         "2. Debajo de la altura de seguridad",
+         "Throttle IDLE · Mixture IDLE · Full flaps · V glide"
+        ],
+        [
+         "3. Encima de la altura de seguridad",
+         "V glide · Mixture y Throttle IDLE · IGN OFF · viraje a la zona libre elegida"
+        ]
+       ]
       },
       {
        "tipo": "enlaces",
@@ -1749,42 +1752,20 @@ window.CONTENIDO = {
      "fuente": null,
      "bloques": [
       {
-       "tipo": "campos",
-       "campos": [
-        {
-         "k": "b3_atis",
-         "label": "ATIS / QNH"
-        },
-        {
-         "k": "b3_pista",
-         "label": "Pista / NOTAM"
-        },
-        {
-         "k": "b3_tod",
-         "label": "TOD"
-        },
-        {
-         "k": "b3_frec",
-         "label": "Frecuencias"
-        },
-        {
-         "k": "b3_frust",
-         "label": "Frustrada",
-         "multi": true
-        },
-        {
-         "k": "b3_alt",
-         "label": "Alterno / comb."
-        }
-       ]
-      },
-      {
        "tipo": "checklist",
-       "titulo": "PUNTOS DEL BRIEFING",
+       "titulo": "APPROACH BRIEFING",
        "items": [
         [
-         "Carta de aproximación: se lee de arriba abajo, de izquierda a derecha",
+         "ATIS, NOTAM, pista",
          ""
+        ],
+        [
+         "TOD",
+         ""
+        ],
+        [
+         "Carta de aproximación",
+         "Se lee de arriba abajo, de izquierda a derecha"
         ],
         [
          "Carta de aeródromo",
@@ -1795,8 +1776,8 @@ window.CONTENIDO = {
          ""
         ],
         [
-         "Estabilizado: VFR 500 ft · IFR 1000 ft",
-         ""
+         "Límite para estar estabilizado",
+         "VFR 500 ft · IFR 1000 ft"
         ],
         [
          "Uso de la automatización",
@@ -1811,7 +1792,7 @@ window.CONTENIDO = {
          ""
         ],
         [
-         "Estado del combustible",
+         "Estatus del combustible",
          ""
         ],
         [
@@ -7037,54 +7018,57 @@ window.CONTENIDO = {
      "fuente": null,
      "bloques": [
       {
-       "tipo": "campos",
-       "campos": [
-        {
-         "k": "b2_pista",
-         "label": "Pista / viento"
-        },
-        {
-         "k": "b2_qnh",
-         "label": "QNH / transponder"
-        },
-        {
-         "k": "b2_rumbo",
-         "label": "Rumbo y altura segura"
-        }
-       ]
-      },
-      {
-       "tipo": "tabla",
-       "titulo": "PISTAS",
-       "cols": [
-        "Aeródromo",
-        "Pista (dimensiones)"
-       ],
-       "filas": [
+       "tipo": "checklist",
+       "titulo": "BEFORE TAKEOFF BRIEFING",
+       "items": [
         [
-         "SPYO Pacasmayo",
-         "1000 m × 18 m"
+         "Condiciones de viento",
+         "Manga de viento · prepare despegue"
         ],
         [
-         "SPRU Trujillo",
-         "3024 m × 45 m"
+         "Condiciones de pista",
+         "Pista asfaltada · obstáculo de los cerros"
         ],
         [
-         "SPHI Chiclayo",
-         "2519 m × 45 m"
+         "Distancia de pista",
+         "SPYO 1000 × 18 m · SPRU 3024 × 45 m · SPHI 2519 × 45 m"
+        ],
+        [
+         "Procedimientos normales",
+         "Vr 55 · Vy 79 · flujo y checklist de 300 ft AGL · altura de seguridad y rumbo · checklist de 1000 ft AGL"
         ]
        ]
       },
       {
-       "tipo": "texto",
-       "titulo": "NORMAL",
-       "html": "<p>Vr 55 · Vy 79 · flujo y checklist a 300 ft AGL · altura de seguridad y rumbo · checklist de 1000 ft AGL.</p>"
-      },
-      {
-       "tipo": "aviso",
-       "titulo": "EMERGENCIAS DE DESPEGUE",
-       "nivel": "rojo",
-       "html": "<p><b>1. En la carrera de despegue:</b> Throttle IDLE · Mixture IDLE · Frenos.</p><p><b>2. Debajo de la altura de seguridad (pista remanente):</b> Throttle IDLE · Mixture IDLE · Full flaps · V glide.</p><p><b>3. Encima de la altura de seguridad (sin pista):</b> V glide · Mixture y Throttle IDLE · IGN OFF · viraje a la zona libre elegida.</p><p>Quién tiene los mandos y quién el extintor · salidas de emergencia · se evacúa al oír <b>EVACUAR</b>, hacia atrás.</p>"
+       "tipo": "checklist",
+       "titulo": "PROCEDIMIENTOS DE EMERGENCIA",
+       "rojo": true,
+       "items": [
+        [
+         "Mando y extintor",
+         "Quién tiene el mando de la aeronave y quién se encarga del extintor"
+        ],
+        [
+         "Puertas y salidas",
+         "Señalar y ubicar puertas y salidas de emergencia"
+        ],
+        [
+         "Evacuación",
+         "Al oír la palabra EVACUAR, hacia la parte trasera de la aeronave"
+        ],
+        [
+         "1. En la carrera de despegue",
+         "Throttle IDLE · Mixture IDLE · Frenos"
+        ],
+        [
+         "2. Debajo de la altura de seguridad",
+         "Throttle IDLE · Mixture IDLE · Full flaps · V glide"
+        ],
+        [
+         "3. Encima de la altura de seguridad",
+         "V glide · Mixture y Throttle IDLE · IGN OFF · viraje a la zona libre elegida"
+        ]
+       ]
       },
       {
        "tipo": "enlaces",
@@ -7106,42 +7090,20 @@ window.CONTENIDO = {
      "fuente": null,
      "bloques": [
       {
-       "tipo": "campos",
-       "campos": [
-        {
-         "k": "b3_atis",
-         "label": "ATIS / QNH"
-        },
-        {
-         "k": "b3_pista",
-         "label": "Pista / NOTAM"
-        },
-        {
-         "k": "b3_tod",
-         "label": "TOD"
-        },
-        {
-         "k": "b3_frec",
-         "label": "Frecuencias"
-        },
-        {
-         "k": "b3_frust",
-         "label": "Frustrada",
-         "multi": true
-        },
-        {
-         "k": "b3_alt",
-         "label": "Alterno / comb."
-        }
-       ]
-      },
-      {
        "tipo": "checklist",
-       "titulo": "PUNTOS DEL BRIEFING",
+       "titulo": "APPROACH BRIEFING",
        "items": [
         [
-         "Carta de aproximación: se lee de arriba abajo, de izquierda a derecha",
+         "ATIS, NOTAM, pista",
          ""
+        ],
+        [
+         "TOD",
+         ""
+        ],
+        [
+         "Carta de aproximación",
+         "Se lee de arriba abajo, de izquierda a derecha"
         ],
         [
          "Carta de aeródromo",
@@ -7152,8 +7114,8 @@ window.CONTENIDO = {
          ""
         ],
         [
-         "Estabilizado: VFR 500 ft · IFR 1000 ft",
-         ""
+         "Límite para estar estabilizado",
+         "VFR 500 ft · IFR 1000 ft"
         ],
         [
          "Uso de la automatización",
@@ -7168,7 +7130,7 @@ window.CONTENIDO = {
          ""
         ],
         [
-         "Estado del combustible",
+         "Estatus del combustible",
          ""
         ],
         [

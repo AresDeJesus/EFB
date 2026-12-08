@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 // =================== estado guardado ===================
 const S = Object.assign({
   avion: "C172R", ruta: Object.keys(RUTAS)[0], fecha: "", gs: 90, umbral: 20,
@@ -178,15 +178,31 @@ function pintarMas() {
   const tile = (ic, tit, sub, accion) => `<button class="tile" data-acc="${accion}"><i>${ic}</i><b>${esc(tit)}</b><small>${esc(sub || "")}</small></button>`;
   const ICON = { pyb: "⚖", pyb2: "⚖", wx: "☁", nav: "🧭", vlim: "⚡", vlim2: "⚙", flujos: "🗣", perf: "🛫", perf2: "🛬", perf3: "📈", perf4: "📈",
                  nlim: "⚖", nperf: "🛫", nperf2: "📈", calc: "🧮", borrador: "✎", maniobras: "📐", minimos: "🔧", mas: "💡", inicio: "ℹ" };
-  const antes = [tile("⇢", "Ruta, viento y altitud", "Plan del día, salida ATC y llegada esperada", "plan")]
-    .concat(pag("pre").map((p) => tile(ICON[p.id] || "•", p.corto || p.titulo, p.sub, "pre:" + p.id)));
-  const herr = pag("herr").filter((p) => p.id !== "cartas" && p.id !== "inicio").map((p) => tile(ICON[p.id] || "•", p.corto || p.titulo, p.sub, "herr:" + p.id));
-  const ini = pag("herr").find((p) => p.id === "inicio");
-  if (ini) herr.push(tile("ℹ", "Portada y aviso", "Qué incluye este EFB", "herr:inicio"));
+  // v23: agrupado por para qué sirve (antes: 17 tarjetas en dos montones)
+  const GRUPOS = [
+    ["Preparar el vuelo", ["plan", "pyb", "pyb2", "wx"]],
+    ["Performance", ["perf", "perf2", "perf3", "perf4"]],
+    ["Datos del avión", ["vlim", "vlim2", "minimos", "flujos"]],
+    ["Herramientas", ["nav", "calc", "borrador", "maniobras"]],
+    ["Notas del 172N", ["nlim", "nperf", "nperf2"]],
+    ["Otros", ["inicio"]],
+  ];
+  const OCULTAS = ["cartas", "mas"];     // Cartas tiene su botón abajo; "mas" era un índice que repetía todo
+  const todas = {};
+  todas.plan = tile("⇢", "Ruta, viento y altitud", "Plan del día, salida ATC y llegada esperada", "plan");
+  pag("pre").forEach((p) => todas[p.id] = tile(ICON[p.id] || "•", p.corto || p.titulo, p.sub, "pre:" + p.id));
+  pag("herr").filter((p) => !OCULTAS.includes(p.id)).forEach((p) => todas[p.id] = p.id === "inicio"
+    ? tile("ℹ", "Portada y aviso", "Qué incluye este EFB", "herr:inicio")
+    : tile(ICON[p.id] || "•", p.corto || p.titulo, p.sub, "herr:" + p.id));
+  const usadas = new Set(GRUPOS.flatMap((g) => g[1]));
+  const sueltas = Object.keys(todas).filter((k) => !usadas.has(k));   // páginas nuevas sin grupo: van a Herramientas
+  const htmlGrupos = GRUPOS.map(([nom, ids], gi) => {
+    const t = ids.filter((k) => todas[k]).map((k) => todas[k]).concat(nom === "Herramientas" ? sueltas.map((k) => todas[k]) : []);
+    return t.length ? `<h2 class="grupo"${gi ? "" : ' style="margin-top:0"'}>${nom}</h2><div class="rejilla">${t.join("")}</div>` : "";
+  }).join("");
   const sa = (() => { const t = document.createElement("div"); t.style.cssText = "position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top)"; document.body.appendChild(t); const v = parseFloat(getComputedStyle(t).paddingTop) || 0; t.remove(); return v; })();
   const diag = `${innerWidth}×${innerHeight} · hora ${sa}px · pantalla ${screen.width}×${screen.height} · ×${window.devicePixelRatio} · ${navigator.standalone ? "app" : "Safari"}${document.documentElement.classList.contains("ios-corto") ? " · corto" : ""}`;
-  $("mas_tiles").innerHTML = `<p class="nota" style="margin:0 2px 4px;text-align:right">EFB Vuelo · versión ${APP_VERSION}<br><small>${diag}</small></p><h2 class="grupo" style="margin-top:4px">Antes del vuelo</h2><div class="rejilla">${antes.join("")}</div>
-    <h2 class="grupo">Herramientas</h2><div class="rejilla">${herr.join("")}</div>`;
+  $("mas_tiles").innerHTML = htmlGrupos + `<p class="nota" style="margin:14px 2px 0;text-align:right">EFB Vuelo · versión ${APP_VERSION}<br><small>${diag}</small></p>`;
   $("mas_tiles").querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => {
     const [sec, pid] = b.dataset.acc.split(":"); irA(sec, pid);
   });
@@ -403,17 +419,25 @@ function otraCarta(ap) {
   (S.extras[ap] = S.extras[ap] || []).push(c); CARTAS[ap] = (CARTAS[ap] || []).concat([c]); guardar();
   pintarCartas(); pintarLlegada(); elegir(c[0]);
 }
+// v23: primero los aeródromos de la ruta de hoy; en cada uno, las guardadas (un toque abre) y luego las que faltan
 function pintarCartas() {
-  $("cartas_lista").innerHTML = Object.keys(CARTAS).map((ap) => `
-    <h2 style="margin-top:14px">${ap} · ${esc(PUNTOS[ap]?.nombre || "")}</h2>
-    <table class="tabla">${CARTAS[ap].map((c) => {
-      const ok = guardadas.has(c[0]);
-      return `<tr><td>${esc(c[1])}</td><td><span class="tag" style="background:var(${ok ? "--verde" : "--sub"})">${ok ? "GUARDADA" : "FALTA"}</span></td>
-        <td style="text-align:right;white-space:nowrap">${ok ? `<button class="chip" onclick="mostrar('${c[0]}','${esc(nombreCarta(c[0]))}',true)">Ver</button> ` : ""}
-        <button class="chip" onclick="elegir('${c[0]}')">${ok ? "Cambiar" : "Elegir"}</button>
-        ${ok ? `<button class="chip" onclick="quitar('${c[0]}')">Quitar</button>` : ""}</td></tr>`;
-    }).join("")}</table>
-    <button class="btn gris" onclick="otraCarta('${ap}')">+ Otra carta de ${ap}</button>`).join("");
+  if (!$("cartas_lista")) return;
+  let enRuta = []; try { enRuta = RUTAS[S.ruta].filter((k) => CARTAS[k]); } catch (_) {}
+  const otros = Object.keys(CARTAS).filter((k) => !enRuta.includes(k));
+  const bloque = (ap) => {
+    const l = CARTAS[ap], si = l.filter((c) => guardadas.has(c[0])), no = l.filter((c) => !guardadas.has(c[0]));
+    const fila = (c, ok) => `<div class="cfila ${ok ? "ok" : ""}">
+        ${ok ? `<button class="cnom" onclick="mostrar('${c[0]}','${esc(nombreCarta(c[0]))}',true)">${esc(c[1])}</button>` : `<span class="cnom">${esc(c[1])}</span>`}
+        <span class="tag" style="background:var(${ok ? "--verde" : "--sub"})">${ok ? "GUARDADA" : "FALTA"}</span>
+        <span class="cacc">${ok ? `<button class="chip" onclick="elegir('${c[0]}')">Cambiar</button><button class="chip" onclick="quitar('${c[0]}')">Quitar</button>`
+                              : `<button class="chip" onclick="elegir('${c[0]}')">Elegir foto</button>`}</span></div>`;
+    return `<div class="card cbloque"><h2>${ap} · ${esc(PUNTOS[ap]?.nombre || "")} <small>${si.length}/${l.length}</small></h2>
+      ${si.map((c) => fila(c, true)).join("")}${no.map((c) => fila(c, false)).join("")}
+      <button class="cotra" onclick="otraCarta('${ap}')">+ Otra carta de ${ap}</button></div>`;
+  };
+  $("cartas_lista").innerHTML =
+    (enRuta.length ? `<h2 class="grupo" style="margin-top:4px">En tu ruta de hoy</h2>${enRuta.map(bloque).join("")}` : "") +
+    (otros.length ? `<h2 class="grupo">Otros aeródromos</h2>${otros.map(bloque).join("")}` : "");
 }
 let urlActual = null;
 // modo: "salida" (10-9 de origen) · "llegada" (aproximación) · "tierra" (10-9 de destino) · "ver"
@@ -556,6 +580,7 @@ function pintarLlegada() {
   $("cartas_chips").innerHTML = lista.map((c) =>
     `<button class="chip ${c[0] === S.carta ? "on" : ""}" data-c="${c[0]}">${guardadas.has(c[0]) ? "✓ " : ""}${esc(c[1])}</button>`).join("");
   $("cartas_chips").querySelectorAll(".chip").forEach((b) => b.onclick = (e) => { e.stopPropagation(); S.carta = b.dataset.c; guardar(); pintarLlegada(); });
+  pintarCartas();   // la ruta pudo cambiar: reordena la lista de Cartas
 }
 function abrirCarta(auto) {
   if (S.aterrizado) return cartaTierra(false);
@@ -583,10 +608,10 @@ function pintarDR(e) {
   const b = (cls, acc, txt) => `<button class="btn ${cls}" data-dr="${acc}">${txt}</button>`;
   let h = "";
   if (!volando) {
-    h = b("verde grande", "vuelo", "✈ EN VUELO · despegue") + b("gris", "salida", "Carta de tierra " + ruta()[0].id) + b("gris", "llegada", "Carta llegada");
+    h = b("verde grande", "vuelo", "✈ EN VUELO · despegue") + b("", "salida", "Carta de tierra " + ruta()[0].id) + b("gris", "llegada", "Carta llegada " + destino().id);   // v23: resalta la carta que toca
   } else {
     if (!conGps) h += ruta().map((p, i) => i >= sig && i < ruta().length ? b("gris", "sobre:" + i, "Sobre " + p.id) : "").join("") + b("gris", "gs:-5", "Vel −5") + b("gris", "gs:5", "Vel +5");
-    h += b("gris", "llegada", "Carta llegada");
+    h += S.fase === "vuelo" ? b("", "llegada", "Carta llegada " + destino().id) : b("", "tierrad", "Carta de tierra " + destino().id);
     h += S.fase === "vuelo" ? b("gris", "tierra", "▣ EN TIERRA") : b("gris", "vuelo", "✈ EN VUELO");
     h += b("gris", "fin", "Terminar");
     if (!conGps) h += `<p class="info">Sin ubicación: posición estimada. Toca «Sobre …» al pasar cada punto para corregirla.</p>`;
@@ -597,7 +622,7 @@ $("dr").onclick = (ev) => {
   const btn = ev.target.closest("[data-dr]"); if (!btn) return;
   const [a, v] = btn.dataset.dr.split(":");
   if (a === "vuelo") ponerFase("vuelo"); else if (a === "tierra") ponerFase("tierra");
-  else if (a === "salida") cartaSalida(false); else if (a === "llegada") cartaYa();
+  else if (a === "salida") cartaSalida(false); else if (a === "llegada") cartaYa(); else if (a === "tierrad") cartaTierra(false);
   else if (a === "sobre") sobre(+v); else if (a === "gs") ajGS(+v); else if (a === "fin") terminar();
   drClave = ""; tick();
 };
@@ -655,7 +680,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v20";
+const APP_VERSION = "v23";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.

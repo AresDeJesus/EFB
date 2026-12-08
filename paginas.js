@@ -18,6 +18,8 @@ function progreso(p) {
   (p.bloques || []).forEach((b, bi) => { if (b.tipo === "checklist") b.items.forEach((it, i) => { if (/^\s*--/.test(it[0])) return; t++; if (S.cks[claveCk(p.id, bi, i)]) h++; }); });
   return t ? `${h}/${t}` : "";
 }
+// v23: pestaña verde si la checklist está completa, borde verde si va a medias
+function claseProg(p) { const m = /^(\d+)\/(\d+)$/.exec(progreso(p)); return !m ? "" : m[1] === m[2] ? "hecha" : +m[1] > 0 ? "empezada" : ""; }
 
 function pintarSeccion(sec) {
   if (!SECC[sec]) return;
@@ -27,7 +29,7 @@ function pintarSeccion(sec) {
   S.pagina[sec] = pid;
   el.innerHTML = `<nav class="lista">${(sec === "pre" || sec === "herr") ? `<button class="volver" data-volver>‹ Más</button>` : ""}${lista.map((p) => {
     const pr = progreso(p);
-    return `<button data-p="${p.id}" class="${p.id === pid ? "on" : ""}">${pr ? `<span class="prog">${pr}</span>` : ""}${esc(p.corto || p.titulo)}<small>${esc(p.modelo ? p.modelo + " · " : "")}${esc(p.sub || "")}</small></button>`;
+    return `<button data-p="${p.id}" class="${p.id === pid ? "on" : ""} ${claseProg(p)}">${pr ? `<span class="prog">${pr}</span>` : ""}${esc(p.corto || p.titulo)}<small>${esc(p.modelo ? p.modelo + " · " : "")}${esc(p.sub || "")}</small></button>`;
   }).join("")}</nav><div class="pag" id="pag_${sec}"></div>`;
   el.querySelectorAll(".lista button[data-p]").forEach((b) => b.onclick = () => { S.pagina[sec] = b.dataset.p; guardar(); pintarSeccion(sec); });
   const p = lista.find((x) => x.id === pid), i = lista.indexOf(p);
@@ -94,7 +96,8 @@ function activarPagina(cont, p, sec) {
     const [bi, i] = row.dataset.ck.split("|"), k = claveCk(p.id, bi, i);
     S.cks[k] = !S.cks[k]; if (!S.cks[k]) delete S.cks[k]; guardar();
     row.classList.toggle("ok", !!S.cks[k]); marcarSiguiente(row.parentElement);
-    const btn = $("s_" + sec).querySelector(`.lista button[data-p="${p.id}"] .prog`); if (btn) btn.textContent = progreso(p);
+    const pes = $("s_" + sec).querySelector(`.lista button[data-p="${p.id}"]`);
+    if (pes) { const pr = pes.querySelector(".prog"); if (pr) pr.textContent = progreso(p); pes.classList.remove("hecha", "empezada"); const c = claseProg(p); if (c) pes.classList.add(c); }
   });
   if ((p.bloques || []).some((b) => b.tipo === "checklist")) {
     const a = document.createElement("div"); a.className = "acciones";
