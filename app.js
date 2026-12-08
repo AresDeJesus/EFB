@@ -190,6 +190,14 @@ function pintarMas() {
   });
 }
 $("mas_avion").onclick = () => $("menu_avion").classList.add("on");
+// forzar la última versión de GitHub: borra la copia guardada de la app (NO borra cartas, checklists ni notas)
+$("mas_actualizar").onclick = async () => {
+  if (!navigator.onLine) return alert("Necesitas internet para actualizar.");
+  if (!confirm("¿Bajar la última versión de la app? Tus cartas, checklists y notas se mantienen.")) return;
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch (_) {}
+  try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.unregister(); } catch (_) {}
+  location.reload();
+};
 $("mas_tema").onclick = () => $("b_noche").onclick();
 
 // =================== barra superior ===================
@@ -629,7 +637,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v14";
+const APP_VERSION = "v15";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.
