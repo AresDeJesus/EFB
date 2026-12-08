@@ -422,7 +422,9 @@ function aplicarVZ() {
   const v = $("ov_vista"), W = v.clientWidth, H = v.clientHeight, w = VZ.w * VZ.esc, h = VZ.h * VZ.esc;
   VZ.x = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, VZ.x));    // sin salirse: centrada o pegada al borde
   VZ.y = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, VZ.y));
-  $("ov_marco").style.transform = `translate(${VZ.x}px,${VZ.y}px) scale(${VZ.esc})`;
+  // tamaño real (no scale()): Safari dibuja la carta a la resolución de la pantalla y no se ve borrosa al acercar
+  const m = $("ov_marco"); m.style.width = w + "px"; m.style.height = h + "px";
+  m.style.transform = `translate(${VZ.x}px,${VZ.y}px)`;
   $("ov_ajustar").style.visibility = VZ.esc > 1.01 ? "visible" : "hidden";
 }
 function zoomVZ(f, px, py) {

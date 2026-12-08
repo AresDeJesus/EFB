@@ -215,6 +215,8 @@ const MapaVista = (() => {
   $("m_orient").onclick = () => { S.orient = S.orient === "rumbo" ? "norte" : "rumbo"; guardar(); $("m_orient").textContent = S.orient === "rumbo" ? "TRK↑" : "N↑"; redibujar(); };
   $("m_orient").textContent = S.orient === "rumbo" ? "TRK↑" : "N↑";
   window.addEventListener("resize", () => redibujar());
+  // cualquier cambio de tamaño del mapa (girar el iPad, barras que cambian de alto) → redibujar a la resolución real
+  if (window.ResizeObserver) new ResizeObserver(() => redibujar()).observe(cv);
   // sin vuelo activo: encuadrar la ruta entera
   (function encuadrar() {
     const r = ruta(); let d = 0; for (const p of r) d = Math.max(d, dist(r[0], p));

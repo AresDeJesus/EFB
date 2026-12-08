@@ -3,7 +3,7 @@
   "short_name": "EFB Vuelo",
   "start_url": "./index.html",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0c0f14",
   "theme_color": "#1f5fa8",
   "icons": [{ "src": "icono.png", "sizes": "512x512", "type": "image/png" }]

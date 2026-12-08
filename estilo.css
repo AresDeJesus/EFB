@@ -179,7 +179,7 @@ h2.grupo{font-size:12.5px;letter-spacing:.07em;text-transform:uppercase;color:va
 .m_banner{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#111827ee;color:#ffd27a;font-weight:800;font-size:14px;padding:8px 14px;border-radius:10px;max-width:70%;text-align:center;pointer-events:none}
 .m_banner:empty{display:none}
 /* visor de cartas */
-#ov_marco{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#ov_marco{position:absolute;left:0;top:0;transform-origin:0 0}
 .ov_zoom{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:8px}
 .ov_zoom button{min-width:54px;height:54px;border-radius:14px;border:0;background:#111827e6;color:#fff;font-size:20px;font-weight:800;padding:0 14px;box-shadow:0 2px 8px #0006}
 #overlay .barra{flex-wrap:wrap}
@@ -191,3 +191,8 @@ h2.grupo{font-size:12.5px;letter-spacing:.07em;text-transform:uppercase;color:va
   #lado button{min-width:0}
   #barra{padding-left:calc(env(safe-area-inset-left) + 10px);padding-right:calc(env(safe-area-inset-right) + 10px)}
 }
+/* ===== v11: app instalada en iPad (pantalla completa) ===== */
+/* En la app de inicio de iOS con barra de estado translúcida, height:100% deja una franja vacía abajo
+   del alto de la barra de estado. Fijar la app a los 4 bordes de la pantalla lo evita. */
+html{background:#080b10}
+#app{position:fixed;top:0;right:0;bottom:0;left:0;height:auto}
