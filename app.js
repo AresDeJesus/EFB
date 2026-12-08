@@ -637,18 +637,23 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v15";
+const APP_VERSION = "v16";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.
 function altoPantalla() {
   const instalada = navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
-  let h = window.innerHeight;
+  const h = window.innerHeight;
+  // iPad (app instalada, barra translúcida): iOS deja la página 24 px más corta que la pantalla y esa franja
+  // de abajo no se dibuja (allí va la barrita de inicio). No se puede ocupar; lo que sí se evita es sumar
+  // además el margen de la barrita de inicio: con la franja ya separada, la barra de botones va pegada abajo.
+  let corto = false;
   if (instalada && screen.width && screen.height) {
     const vertical = matchMedia("(orientation: portrait)").matches;
     const fisico = vertical ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    if (fisico > h && fisico - h <= 60) h = fisico;            // solo el hueco de la barra de estado (no Split View / Stage Manager)
+    corto = fisico - h >= 16 && fisico - h <= 60;
   }
+  document.documentElement.classList.toggle("ios-corto", corto);
   for (const id of ["app", "overlay"]) { const el = $(id); if (el) { el.style.bottom = "auto"; el.style.height = h + "px"; } }
   document.documentElement.style.setProperty("--alto", h + "px");
 }

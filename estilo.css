@@ -213,3 +213,8 @@ html{background:#080b10}
 }
 #barra{min-height:calc(env(safe-area-inset-top) + 54px);padding-top:calc(env(safe-area-inset-top) + 10px);padding-bottom:8px}
 .modal{height:var(--alto,100%);bottom:auto}
+/* ===== v16: iPad con franja inferior que iOS no dibuja (clase puesta por altoPantalla) ===== */
+html.ios-corto #lado{padding-bottom:4px}
+html.ios-corto #dr{padding-bottom:8px}
+html.ios-corto .ov_zoom{bottom:12px}
+@media (orientation:landscape){ html.ios-corto #lado{padding-bottom:8px} }
