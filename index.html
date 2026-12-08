@@ -18,19 +18,17 @@
   <aside id="lado">
     <div class="logo">EFB</div>
     <button data-s="mapa"><i>⌖</i><span>Mapa</span></button>
-    <button data-s="plan"><i>⇢</i><span>Ruta</span></button>
-    <button data-s="pre"><i>⚖</i><span>Pre-vuelo</span></button>
-    <button data-s="brief"><i>☰</i><span>Briefing</span></button>
     <button data-s="normal"><i>✓</i><span>Checklist</span></button>
+    <button data-s="brief"><i>☏</i><span>ATC</span></button>
     <button data-s="emerg" class="rojo"><i>!</i><span>Emerg.</span></button>
     <button data-s="cartas"><i>▤</i><span>Cartas</span></button>
-    <button data-s="herr"><i>⚙</i><span>Más</span></button>
+    <button data-s="mas"><i>⋯</i><span>Más</span></button>
   </aside>
   <div id="centro">
     <header id="barra">
       <button id="b_avion" class="pill"></button>
       <button id="b_fase" class="pill fase">▣ EN TIERRA</button>
-        <button id="b_cel" class="pill fase" style="display:none">📱 —</button>
+      <button id="b_cel" class="pill fase" style="display:none">📱 —</button>
       <div id="b_ruta" class="ruta"></div>
       <div class="reloj"><b id="r_utc">--:--</b><small>UTC</small></div>
       <div class="reloj"><b id="r_loc">--:--</b><small>LOCAL</small></div>
@@ -56,20 +54,14 @@
         <div id="lienzo"><canvas id="mapa"></canvas>
           <div class="mbtn arriba"><button id="m_mas">+</button><button id="m_menos">−</button><button id="m_orient">N↑</button></div>
           <div class="mbtn abajo"><button id="m_centrar" class="on">◎ Seguir</button></div>
-          <div id="m_aviso" class="m_aviso"></div>
+          <div id="m_aviso" class="m_aviso"></div><div id="m_banner" class="m_banner"></div>
         </div>
-        <div id="dr">
-          <button id="b_despegue" class="btn verde">✈ EN VUELO (despegue)</button>
-          <div id="dr_sobre" class="chips"></div>
-          <button class="btn gris chico" data-gs="-5">Vel −5</button>
-          <button class="btn gris chico" data-gs="5">Vel +5</button>
-          <button class="btn gris chico" id="b_cartaya">Abrir carta llegada</button>
-          <button class="btn gris chico" id="b_fin">Terminar</button>
-        </div>
+        <div id="dr"></div>
       </section>
 
       <!-- ============ PLAN: ruta, salida, llegada ============ -->
       <section id="s_plan" class="seccion">
+        <button class="volver" data-volver>‹ Más</button>
         <div class="col2">
           <div class="card">
             <h2>Ruta del día</h2>
@@ -102,21 +94,12 @@
             <p class="nota">Descárgalo con internet el día del vuelo (en tierra). Es pronóstico de modelo (Open-Meteo), no observación: compara con METAR/ATIS y corrige con el viento manual si no cuadra. Rumbos verdaderos.</p>
           </div>
           <div class="card">
-            <h2>GPS del celular</h2>
-            <p class="nota">Tu iPad no tiene GPS. Tu celular sí: envía su posición por internet al iPad y el avión se mueve solo. La ubicación va cifrada (el relé ntfy.sh no puede leerla ni la guarda).</p>
-            <p class="nota" id="e_estado"></p>
-            <label style="display:flex;gap:10px;align-items:center;text-transform:none;font-size:15px"><input type="checkbox" id="e_on" style="width:26px;height:26px"> Recibir la ubicación del celular</label>
-            <div class="fila"><button class="btn" id="e_enviar">Enviar enlace al celular</button><button class="btn gris" id="e_copiar">Copiar enlace</button></div>
-            <p class="nota">1) Toca «Enviar enlace» → AirDrop o WhatsApp a tu celular. 2) Ábrelo en Safari del celular → «Empezar a enviar» → permitir ubicación. 3) Deja la página abierta y la pantalla encendida. Si se pierde la señal, el iPad vuelve solo a la posición estimada.</p>
-            <button class="btn gris chico" id="e_nuevo">Crear enlace nuevo</button>
-          </div>
-          <div class="card">
             <h2>Salida · autorización ATC</h2>
             <div id="form_atc"></div>
           </div>
           <div class="card">
             <h2>Llegada esperada · <span id="dest_nombre"></span></h2>
-            <p class="nota">La carta elegida se abre sola al acercarte al destino. Al aterrizar: «ATERRICÉ» → carta de tierra.</p>
+            <p class="nota">La carta elegida se abre sola al llegar a la distancia de «Abrir carta a (NM)», o antes con «Carta llegada» en el mapa. Ya en tierra: botón ▣ EN TIERRA → carta de tierra.</p>
             <div class="chips" id="cartas_chips"></div>
             <div class="fila" style="margin-top:10px">
               <div class="dato"><small>ATIS</small><b id="ll_atis"></b></div>
@@ -135,6 +118,25 @@
       <section id="s_emerg" class="seccion paginas emerg"></section>
       <section id="s_herr" class="seccion paginas"></section>
 
+      <!-- ============ MÁS: lo que no se usa en vuelo ============ -->
+      <section id="s_mas" class="seccion">
+        <div id="mas_tiles"></div>
+        <h2 class="grupo">Ajustes</h2>
+        <div class="card"><div class="fila">
+          <button class="btn gris" id="mas_avion">Cambiar avión</button>
+          <button class="btn gris" id="mas_tema">Modo día / noche</button>
+        </div></div>
+        <div class="card">
+          <h2>GPS del celular (opcional)</h2>
+          <p class="nota">Solo si el iPad no se ubica con el internet compartido. Tu celular envía su posición por internet al iPad, cifrada (el relé ntfy.sh no puede leerla ni la guarda).</p>
+          <p class="nota" id="e_estado"></p>
+          <label style="display:flex;gap:10px;align-items:center;text-transform:none;font-size:15px"><input type="checkbox" id="e_on" style="width:26px;height:26px"> Recibir la ubicación del celular</label>
+          <div class="fila"><button class="btn" id="e_enviar">Enviar enlace al celular</button><button class="btn gris" id="e_copiar">Copiar enlace</button></div>
+          <p class="nota">1) «Enviar enlace» → AirDrop o WhatsApp a tu celular. 2) Ábrelo en Safari del celular → «Empezar a enviar» → permitir ubicación. 3) Deja esa página abierta y la pantalla encendida.</p>
+          <button class="btn gris chico" id="e_nuevo">Crear enlace nuevo</button>
+        </div>
+      </section>
+
       <!-- ============ CARTAS ============ -->
       <section id="s_cartas" class="seccion">
         <div class="card">
@@ -152,10 +154,11 @@
   <div class="barra"><span id="ov_tit">Carta</span>
     <button id="b_desp">✈ EN VUELO → quitar carta</button>
     <button id="b_tierra">▣ EN TIERRA → carta de tierra</button>
-    <button id="b_calib">Ubicar avión</button>
-    <button id="ov_cerrar">Cerrar</button></div>
+    <button id="b_calib" style="display:none">Ubicar avión</button>
+    <button id="ov_cerrar">✕ Cerrar</button></div>
   <div id="ov_msg"></div>
-  <div class="scroll"><div id="ov_marco"><img id="ov_img" alt=""><div id="ov_avion"></div></div></div>
+  <div class="scroll" id="ov_vista"><div id="ov_marco"><img id="ov_img" alt=""><div id="ov_avion"></div></div>
+    <div class="ov_zoom"><button id="ov_mas">+</button><button id="ov_menos">−</button><button id="ov_ajustar">Ajustar</button></div></div>
 </div>
 <div id="menu_avion" class="modal"><div class="caja">
   <h2>Avión</h2><div id="lista_aviones"></div>

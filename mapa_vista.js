@@ -28,13 +28,17 @@ const MapaVista = (() => {
   function redibujar() {
     const W = cv.clientWidth, H = cv.clientHeight; if (W < 50 || H < 50) return;
     const dpr = window.devicePixelRatio || 1;
-    if (cv.width !== Math.round(W * dpr)) { cv.width = W * dpr; cv.height = H * dpr; }
+    // tamaño real del lienzo: también cuando cambia solo la altura (si no, el dibujo se estira y se ve repetido)
+    const bw = Math.round(W * dpr), bh = Math.round(H * dpr);
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const e = ultimo || estado();
     const rumboArriba = S.orient === "rumbo" && seguir;
     const rot = rumboArriba ? e.trk : 0;
     const r = ruta(), medio = { lat: r.reduce((a, p) => a + p.lat, 0) / r.length, lon: r.reduce((a, p) => a + p.lon, 0) / r.length };
-    const ref = seguir ? (e.activo ? { lat: e.pos.lat, lon: e.pos.lon, fy: rumboArriba ? 0.68 : 0.5 } : Object.assign({ fy: 0.5 }, medio))
+    // fuera del mapa descargado (p. ej. en Lima): en tierra se muestra la ruta; en vuelo se sigue al avión
+    const fuera = e.activo && !dentroDelMapa(e.pos), verRuta = fuera && S.fase !== "vuelo";
+    const ref = seguir ? (e.activo && !verRuta ? { lat: e.pos.lat, lon: e.pos.lon, fy: rumboArriba ? 0.68 : 0.5 } : Object.assign({ fy: 0.5 }, medio))
                        : Object.assign({ fy: 0.5 }, centro || e.pos);
     refActual = ref; const P = proy(ref, rot, W, H);
     const C = { mar: css("--mar"), tierra: css("--tierra"), via: css("--via"), rio: css("--rio"), urb: css("--urb"),
@@ -42,7 +46,9 @@ const MapaVista = (() => {
                 ambar: css("--ambar"), noche: document.body.classList.contains("noche") };
     cx.fillStyle = C.mar; cx.fillRect(0, 0, W, H);
     const reserva = e.activo ? (() => { const [ax, ay] = P(e.pos.lat, e.pos.lon); return [ax - 34, ay + 40, 190, 80]; })() : null;
-    if (M) dibujarBase(P, C, W, H, reserva);
+    if (M) { dibujarBase(P, C, W, H, reserva); sombrearFuera(P, W, H, C); }
+    const ban = $("m_banner");
+    if (ban) ban.textContent = fuera ? `Estás fuera del mapa descargado (${M && M.zona || "Chiclayo – Trujillo"}) · a ${Math.round(distRuta(e.pos))} NM de la ruta` : "";
     dibujarRuta(P, C, e);
     dibujarAvion(P, C, e, rot);
     escala(C, W, H);
@@ -59,6 +65,24 @@ const MapaVista = (() => {
       cx.strokeText(t, 12, cyp + 52); cx.fillStyle = "#7fd4ff"; cx.fillText(t, 12, cyp + 52);
     }
     if (rumboArriba) { cx.fillStyle = C.txt; cx.font = "bold 13px -apple-system,Segoe UI"; cx.fillText("RUMBO ARRIBA " + String(Math.round(rot)).padStart(3, "0") + "°", 12, 22); }
+  }
+
+  // zona que cubre el mapa descargado
+  const caja = (() => {
+    if (!M) return null; let a = 90, b = -90, c = 180, d = -180;
+    for (const l of M.lugares || []) { a = Math.min(a, l.lat); b = Math.max(b, l.lat); c = Math.min(c, l.lon); d = Math.max(d, l.lon); }
+    return a < b ? { s: a, n: b, w: c - 0.7, e: d } : null;   // al oeste: mar (la costa sí está descargada)
+  })();
+  const dentroDelMapa = (p) => !caja || (p.lat > caja.s - 0.05 && p.lat < caja.n + 0.05 && p.lon > caja.w - 0.05 && p.lon < caja.e + 0.05);
+  const distRuta = (p) => Math.min(...ruta().map((q) => dist(p, q)));
+  function sombrearFuera(P, W, H, C) {
+    if (!caja) return;
+    const esq = [[caja.n, caja.w], [caja.n, caja.e], [caja.s, caja.e], [caja.s, caja.w]].map(([la, lo]) => P(la, lo));
+    cx.beginPath(); cx.rect(0, 0, W, H);
+    esq.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y))); cx.closePath();
+    cx.fillStyle = C.noche ? "#05070acc" : "#8b939dcc"; cx.fill("evenodd");
+    cx.setLineDash([10, 8]); cx.strokeStyle = C.noche ? "#ffffff55" : "#00000055"; cx.lineWidth = 2;
+    cx.beginPath(); esq.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y))); cx.closePath(); cx.stroke(); cx.setLineDash([]);
   }
 
   function dibujarBase(P, C, W, H, reserva) {

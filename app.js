@@ -157,14 +157,40 @@ function estado() {
 
 // =================== navegación entre secciones ===================
 document.querySelectorAll("#lado button").forEach((b) => b.onclick = () => irA(b.dataset.s));
+const DENTRO_DE_MAS = { plan: 1, pre: 1, herr: 1 };       // secciones que se abren desde «Más»
 function irA(s, pagina) {
+  if (!$("s_" + s)) s = "mapa";
   S.seccion = s; if (pagina) S.pagina[s] = pagina; guardar();
-  document.querySelectorAll("#lado button").forEach((b) => b.classList.toggle("on", b.dataset.s === s));
+  const boton = DENTRO_DE_MAS[s] ? "mas" : s;
+  document.querySelectorAll("#lado button").forEach((b) => b.classList.toggle("on", b.dataset.s === boton));
   document.querySelectorAll(".seccion").forEach((x) => x.classList.toggle("on", x.id === "s_" + s));
   if (window.pintarSeccion) pintarSeccion(s);
   if (s === "mapa" && (typeof MapaVista !== "undefined")) MapaVista.redibujar();
   if (s === "cartas") pintarCartas();
+  if (s === "mas") pintarMas();
+  const sec = $("s_" + s); if (sec && !sec.classList.contains("paginas")) sec.scrollTop = 0;
 }
+document.addEventListener("click", (ev) => { if (ev.target.closest("[data-volver]")) irA("mas"); });
+
+// =================== Más: lo que no hace falta en vuelo ===================
+function pintarMas() {
+  const pag = (sec) => (window.paginasDe ? paginasDe(sec) : []);
+  const tile = (ic, tit, sub, accion) => `<button class="tile" data-acc="${accion}"><i>${ic}</i><b>${esc(tit)}</b><small>${esc(sub || "")}</small></button>`;
+  const ICON = { pyb: "⚖", pyb2: "⚖", wx: "☁", nav: "🧭", vlim: "⚡", vlim2: "⚙", flujos: "🗣", perf: "🛫", perf2: "🛬", perf3: "📈", perf4: "📈",
+                 nlim: "⚖", nperf: "🛫", nperf2: "📈", calc: "🧮", borrador: "✎", maniobras: "📐", minimos: "🔧", mas: "💡", inicio: "ℹ" };
+  const antes = [tile("⇢", "Ruta, viento y altitud", "Plan del día, salida ATC y llegada esperada", "plan")]
+    .concat(pag("pre").map((p) => tile(ICON[p.id] || "•", p.corto || p.titulo, p.sub, "pre:" + p.id)));
+  const herr = pag("herr").filter((p) => p.id !== "cartas" && p.id !== "inicio").map((p) => tile(ICON[p.id] || "•", p.corto || p.titulo, p.sub, "herr:" + p.id));
+  const ini = pag("herr").find((p) => p.id === "inicio");
+  if (ini) herr.push(tile("ℹ", "Portada y aviso", "Qué incluye este EFB", "herr:inicio"));
+  $("mas_tiles").innerHTML = `<h2 class="grupo" style="margin-top:4px">Antes del vuelo</h2><div class="rejilla">${antes.join("")}</div>
+    <h2 class="grupo">Herramientas</h2><div class="rejilla">${herr.join("")}</div>`;
+  $("mas_tiles").querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => {
+    const [sec, pid] = b.dataset.acc.split(":"); irA(sec, pid);
+  });
+}
+$("mas_avion").onclick = () => $("menu_avion").classList.add("on");
+$("mas_tema").onclick = () => $("b_noche").onclick();
 
 // =================== barra superior ===================
 function pintarAvion() {
@@ -258,7 +284,9 @@ function pintarAltitud() {
   const a = revisarAltitud();
   $("alt_avisos").innerHTML = a.length ? a.map((x) => `<div class="aviso ${x.nivel === "rojo" ? "rojo" : x.nivel === "info" ? "info" : ""}">${esc(x.t)}</div>`).join("")
     : `<div class="aviso info" style="border-color:var(--verde)">Altitud ${S.alt} ft correcta para los rumbos de la ruta (${S.reglas || "VFR"}).</div>`;
-  document.querySelector('#lado button[data-s="plan"]').classList.toggle("alerta", a.some((x) => x.nivel === "rojo"));
+  // la ruta está dentro de «Más»: el aviso rojo de altitud se marca ahí
+  document.querySelector('#lado button[data-s="mas"]').classList.toggle("alerta", a.some((x) => x.nivel === "rojo"));
+  S._altMal = a.some((x) => x.nivel === "rojo");
 }
 function pintarPlan() {
   for (const k of ["ruta", "fecha", "gs", "umbral", "alt", "hsal", "reglas"]) $(k).value = S[k];
@@ -378,8 +406,56 @@ async function mostrar(f, titulo, modo) {
   $("b_tierra").style.display = modo === "llegada" ? "" : "none";
   $("b_calib").style.display = "none";   // calibración solo útil con GPS (el usuario prefiere modo manual)
   $("overlay").classList.add("on"); avionEnCarta();
+  if (img.complete && img.naturalWidth) requestAnimationFrame(ajustarCarta);
 }
 function cerrarCarta() { $("overlay").classList.remove("on"); ovCarta = null; calibrando = null; }
+
+// ---------- visor: la carta entera en la pantalla; zoom con dos dedos, doble toque o botones ----------
+const VZ = { esc: 1, x: 0, y: 0, w: 0, h: 0 };
+function ajustarCarta() {
+  const img = $("ov_img"), v = $("ov_vista"); if (!img.naturalWidth || !v.clientWidth) return;
+  const W = v.clientWidth, H = v.clientHeight, k = Math.min(W / img.naturalWidth, H / img.naturalHeight);
+  VZ.w = img.naturalWidth * k; VZ.h = img.naturalHeight * k; VZ.esc = 1;
+  $("ov_marco").style.width = VZ.w + "px"; $("ov_marco").style.height = VZ.h + "px"; aplicarVZ();
+}
+function aplicarVZ() {
+  const v = $("ov_vista"), W = v.clientWidth, H = v.clientHeight, w = VZ.w * VZ.esc, h = VZ.h * VZ.esc;
+  VZ.x = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, VZ.x));    // sin salirse: centrada o pegada al borde
+  VZ.y = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, VZ.y));
+  $("ov_marco").style.transform = `translate(${VZ.x}px,${VZ.y}px) scale(${VZ.esc})`;
+  $("ov_ajustar").style.visibility = VZ.esc > 1.01 ? "visible" : "hidden";
+}
+function zoomVZ(f, px, py) {
+  const v = $("ov_vista"); if (px == null) { px = v.clientWidth / 2; py = v.clientHeight / 2; }
+  const n = Math.min(6, Math.max(1, VZ.esc * f)), r = n / VZ.esc;
+  VZ.x = px - (px - VZ.x) * r; VZ.y = py - (py - VZ.y) * r; VZ.esc = n; aplicarVZ();
+}
+$("ov_img").addEventListener("load", () => requestAnimationFrame(ajustarCarta));
+window.addEventListener("resize", () => { if ($("overlay").classList.contains("on")) setTimeout(ajustarCarta, 60); });
+$("ov_mas").onclick = () => zoomVZ(1.5); $("ov_menos").onclick = () => zoomVZ(1 / 1.5); $("ov_ajustar").onclick = ajustarCarta;
+(function gestosCarta() {
+  const v = $("ov_vista"), tq = new Map(); let d0 = 0, e0 = 1, ultToque = 0;
+  const loc = (ev) => { const r = v.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+  v.addEventListener("pointerdown", (ev) => {
+    if (ev.target.closest("button")) return;
+    v.setPointerCapture(ev.pointerId); tq.set(ev.pointerId, loc(ev));
+    if (tq.size === 2) { const [a, b] = [...tq.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); e0 = VZ.esc; }
+    if (tq.size === 1) {               // doble toque: acercar ahí / volver a ver entera
+      const t = Date.now(), [x, y] = loc(ev);
+      if (t - ultToque < 320) { VZ.esc > 1.05 ? ajustarCarta() : zoomVZ(2.5, x, y); ultToque = 0; } else ultToque = t;
+    }
+  });
+  v.addEventListener("pointermove", (ev) => {
+    if (!tq.has(ev.pointerId)) return;
+    const prev = tq.get(ev.pointerId), now = loc(ev); tq.set(ev.pointerId, now);
+    if (tq.size === 2) {
+      const [a, b] = [...tq.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (d0) zoomVZ(e0 * d / d0 / VZ.esc, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    } else { VZ.x += now[0] - prev[0]; VZ.y += now[1] - prev[1]; aplicarVZ(); }
+  });
+  const fin = (ev) => { tq.delete(ev.pointerId); if (tq.size < 2) d0 = 0; };
+  v.addEventListener("pointerup", fin); v.addEventListener("pointercancel", fin);
+})();
 $("ov_cerrar").onclick = cerrarCarta;
 $("b_tierra").onclick = () => ponerFase("tierra");
 $("b_desp").onclick = () => ponerFase("vuelo");
@@ -406,7 +482,7 @@ $("b_fase").onclick = () => {
 function cartaAeropuerto(id) { const f = (CARTAS[id] || []).find((c) => /aeropuerto/.test(c[0])); return f && f[0]; }
 function cartaSalida(auto) {
   const o = ruta()[0], f = cartaAeropuerto(o.id); S.salidaVista = true; guardar();
-  mostrar(f, (auto ? "EN TIERRA (GPS) · " : "RODAJE · ") + nombreCarta(f), "salida");
+  mostrar(f, "EN TIERRA · " + nombreCarta(f), "salida");
 }
 
 // ---------- avión sobre la carta 10-9 (calibrada con 2 cruces de la cuadrícula) ----------
@@ -464,17 +540,39 @@ function cartaTierra(auto) {
 }
 $("b_verllegada").onclick = () => abrirCarta(false);
 // En vuelo: abrir la carta de llegada antes del umbral → ya no se vuelve a abrir sola
-$("b_cartaya").onclick = () => { if (S.t0 && !S.abierta) { S.abierta = true; guardar(); } abrirCarta(false); };
+function cartaYa() { if (S.t0 && !S.abierta) { S.abierta = true; guardar(); } abrirCarta(false); }
+function terminar() { if (confirm("¿Terminar el vuelo?")) { S.t0 = null; S.sim = 1; S.abierta = false; S.aterrizado = false; S.salidaVista = false; S.tramoGps = 0; S.fase = "tierra"; guardar(); pintarFase(); tick(); } }
 
-
-// =================== vuelo: estimación ===================
-function pintarDR() {
-  $("dr_sobre").innerHTML = ruta().map((p, i) => `<button class="chip" data-i="${i}">Sobre ${p.id}</button>`).join("");
-  $("dr_sobre").querySelectorAll(".chip").forEach((b) => b.onclick = () => sobre(+b.dataset.i));
+// =================== barra inferior del mapa: solo lo que sirve en cada momento ===================
+let drClave = "";
+function pintarDR(e) {
+  e = e || ultimo || estado();
+  const T = tramos(), conGps = /^GPS/.test(e.fuente) && gpsVivo(), volando = !!S.t0;
+  // con posición estimada: «Sobre X» solo de los puntos que faltan
+  let sig = 0; if (volando && !conGps) { const s = recorrido(); sig = T.findIndex((t) => s < t.acc - 0.5) + 1; if (sig <= 0) sig = T.length; }
+  const clave = [volando, conGps, sig, S.fase, S.aterrizado, ruta().map((p) => p.id).join()].join("|");
+  if (clave === drClave) return; drClave = clave;
+  const b = (cls, acc, txt) => `<button class="btn ${cls}" data-dr="${acc}">${txt}</button>`;
+  let h = "";
+  if (!volando) {
+    h = b("verde grande", "vuelo", "✈ EN VUELO · despegue") + b("gris", "salida", "Carta de tierra " + ruta()[0].id) + b("gris", "llegada", "Carta llegada");
+  } else {
+    if (!conGps) h += ruta().map((p, i) => i >= sig && i < ruta().length ? b("gris", "sobre:" + i, "Sobre " + p.id) : "").join("") + b("gris", "gs:-5", "Vel −5") + b("gris", "gs:5", "Vel +5");
+    h += b("gris", "llegada", "Carta llegada");
+    h += S.fase === "vuelo" ? b("gris", "tierra", "▣ EN TIERRA") : b("gris", "vuelo", "✈ EN VUELO");
+    h += b("gris", "fin", "Terminar");
+    if (!conGps) h += `<p class="info">Sin ubicación: posición estimada. Toca «Sobre …» al pasar cada punto para corregirla.</p>`;
+  }
+  $("dr").innerHTML = h;
 }
-$("b_despegue").onclick = () => ponerFase("vuelo");
-$("b_fin").onclick = () => { if (confirm("¿Terminar el vuelo?")) { S.t0 = null; S.sim = 1; S.abierta = false; S.aterrizado = false; S.salidaVista = false; S.tramoGps = 0; S.fase = "tierra"; guardar(); pintarFase(); tick(); } };
-document.querySelectorAll("[data-gs]").forEach((b) => b.onclick = () => ajGS(+b.dataset.gs));
+$("dr").onclick = (ev) => {
+  const btn = ev.target.closest("[data-dr]"); if (!btn) return;
+  const [a, v] = btn.dataset.dr.split(":");
+  if (a === "vuelo") ponerFase("vuelo"); else if (a === "tierra") ponerFase("tierra");
+  else if (a === "salida") cartaSalida(false); else if (a === "llegada") cartaYa();
+  else if (a === "sobre") sobre(+v); else if (a === "gs") ajGS(+v); else if (a === "fin") terminar();
+  drClave = ""; tick();
+};
 function despegue(sim) {
   S.fase = "vuelo"; if (typeof pintarFase === "function") setTimeout(pintarFase, 0);
   S.t0 = Date.now(); S.s0 = 0; S.sim = sim; S.abierta = false; S.aterrizado = false; S.tramoGps = 0;
@@ -506,7 +604,7 @@ function tick() {
   const ft = $("f_fuente");
   ft.textContent = e.fuente + (S.sim > 1 ? " ×" + S.sim : "");
   ft.style.background = /^GPS/.test(e.fuente) ? "var(--verde)" : e.fuente === "ESTIMADA" ? "var(--ambar)" : "var(--sub)";
-  $("b_despegue").style.display = S.t0 ? "none" : "";
+  pintarDR(e);
 
   if (e.activo && S.fase === "vuelo" && !S.abierta && !S.aterrizado && e.dDest <= S.umbral) { S.abierta = true; guardar(); abrirCarta(true); avisar(); }
   // la carta de tierra NO se abre sola: el piloto usa el botón EN TIERRA / EN VUELO

@@ -6,8 +6,11 @@ const esBrief = (p) => /^b\d/.test(p.id) || p.id === "atc" || p.id === "atis";
 function avionDatos() { return (window.CONTENIDO && CONTENIDO.aviones && CONTENIDO.aviones[S.avion]) || null; }
 function paginasDe(sec) {
   const A = avionDatos(); if (!A) return [];
-  return A.paginas.filter((p) => p.grupo === SECC[sec] &&
+  const l = A.paginas.filter((p) => p.grupo === SECC[sec] &&
     (sec === "brief" ? esBrief(p) : sec === "normal" ? !esBrief(p) : true));
+  // pestaña ATC: primero autorización y ATIS (lo que se copia en vuelo), luego los briefings
+  if (sec === "brief") { const o = (p) => p.id === "atc" ? 0 : p.id === "atis" ? 1 : 2; l.sort((a, b) => o(a) - o(b)); }
+  return l;
 }
 const claveCk = (pid, b, i) => `${S.avion}|${pid}|${b}|${i}`;
 function progreso(p) {
@@ -22,11 +25,11 @@ function pintarSeccion(sec) {
   if (!lista.length) { el.innerHTML = `<div class="pag"><div class="aviso">Contenido no cargado (contenido.js).</div></div>`; return; }
   let pid = S.pagina[sec]; if (!lista.some((p) => p.id === pid)) pid = lista[0].id;
   S.pagina[sec] = pid;
-  el.innerHTML = `<nav class="lista">${lista.map((p) => {
+  el.innerHTML = `<nav class="lista">${(sec === "pre" || sec === "herr") ? `<button class="volver" data-volver>‹ Más</button>` : ""}${lista.map((p) => {
     const pr = progreso(p);
     return `<button data-p="${p.id}" class="${p.id === pid ? "on" : ""}">${pr ? `<span class="prog">${pr}</span>` : ""}${esc(p.corto || p.titulo)}<small>${esc(p.modelo ? p.modelo + " · " : "")}${esc(p.sub || "")}</small></button>`;
   }).join("")}</nav><div class="pag" id="pag_${sec}"></div>`;
-  el.querySelectorAll(".lista button").forEach((b) => b.onclick = () => { S.pagina[sec] = b.dataset.p; guardar(); pintarSeccion(sec); });
+  el.querySelectorAll(".lista button[data-p]").forEach((b) => b.onclick = () => { S.pagina[sec] = b.dataset.p; guardar(); pintarSeccion(sec); });
   const p = lista.find((x) => x.id === pid), i = lista.indexOf(p);
   const cont = $("pag_" + sec);
   cont.innerHTML = renderPagina(p, sec) + `<div class="acciones">
