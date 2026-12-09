@@ -23,6 +23,7 @@
     <button data-s="emerg" class="rojo"><i>!</i><span>Emerg.</span></button>
     <button data-s="cartas"><i>▤</i><span>Cartas</span></button>
     <button data-s="mas"><i>⋯</i><span>Más</span></button>
+    <button data-s="sim" class="sim"><i>◫</i><span>Simulador</span></button>
   </aside>
   <div id="centro">
     <header id="barra">
@@ -154,6 +155,24 @@
           <p class="nota">«Elegir» → escoge la foto de la carta en Fototeca o Archivos. Queda guardada en la app y funciona sin internet. Hazlo dentro de la app instalada (icono de inicio). Cartas Jeppesen de la escuela: confirmar vigencia (AIP/NOTAM).</p>
           <div id="cartas_lista"></div>
           <input type="file" id="selector" accept="image/*" style="display:none">
+        </div>
+      </section>
+
+      <!-- ============ SIMULADOR (MSFS) ============ -->
+      <section id="s_sim" class="seccion">
+        <iframe id="sim_marco" title="Simulador"></iframe>
+        <div id="sim_aviso" class="card">
+          <h2>Simulador (MSFS)</h2>
+          <p id="sim_estado" style="font-weight:700">Buscando la PC…</p>
+          <p>Muestra el avión de MSFS en vivo con tu plan de SimBrief y las cartas. El iPad y la PC tienen que estar en el mismo Wi-Fi.</p>
+          <ol>
+            <li>En la PC, arranca <code>puente_sim.py</code> (con MSFS abierto o no).</li>
+            <li><b>Solo la primera vez:</b> en Safari abre <b>http://<span class="sim_ipt">IP-de-la-PC</span>:8792</b> y sigue los 3 pasos para instalar el certificado de tu PC.</li>
+            <li>Vuelve aquí y toca «Reintentar».</li>
+          </ol>
+          <label style="display:block;font-weight:700;margin-top:10px">IP de la PC
+            <input id="sim_ip" autocomplete="off" inputmode="decimal" placeholder="192.168.x.x" style="display:block;width:220px;margin-top:4px"></label>
+          <button id="sim_reintentar" class="btn" style="margin-top:10px;width:auto;padding-left:28px;padding-right:28px">Reintentar</button>
         </div>
       </section>
     </main>

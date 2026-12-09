@@ -1,7 +1,7 @@
 ﻿// Guarda la app en el iPad para que funcione sin internet. Subir VERSION al cambiar archivos.
 // Las cartas NO van aquí: el piloto las elige desde Fotos/Archivos y quedan en IndexedDB.
 // Con internet se usa SIEMPRE lo último de GitHub (red primero, máx. 4 s); sin internet, la copia guardada.
-const VERSION = "efb-v23";
+const VERSION = "efb-v24";
 const ARCHIVOS = ["./", "index.html", "estilo.css", "datos.js", "contenido.js", "mapa.js", "pyb.js", "app.js", "lapiz.js", "paginas.js",
   "especiales.js", "mapa_vista.js", "enlace.js", "emisor.html", "manifest.json", "icono.png"];
 // cache:"reload" → baja los archivos de verdad (no la copia de 10 min que guarda Safari)
@@ -12,6 +12,7 @@ self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) =>
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (u.origin !== location.origin || e.request.method !== "GET") return;
+  if (u.pathname.startsWith("/api/") || u.pathname.includes("/sim/")) return;   // Simulador: datos en vivo del puente de la PC
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     try {

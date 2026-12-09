@@ -155,6 +155,32 @@ function estado() {
            eteSig: minutosHasta(s, p.tramo.acc, ms), eteDest: minutosHasta(s, total, ms) };
 }
 
+// =================== Simulador (MSFS) ===================
+// La página del Simulador la sirve puente_sim.py en la PC (https://<IP>:8791, con su certificado instalado
+// en el iPad). Aquí va dentro de un marco. Abierta desde la misma PC (localhost/http) usa la ruta local.
+async function abrirSim(forzar) {
+  const f = $("sim_marco"), aviso = $("sim_aviso"), est = $("sim_estado");
+  if (f.getAttribute("src") && !forzar) return;
+  const local = location.protocol === "http:" || location.hostname === "localhost";
+  const ip = (S.simIP || "").trim();
+  const base = local ? "" : `https://${ip}:8791/`;
+  $("sim_ip").value = ip;
+  document.querySelectorAll(".sim_ipt").forEach((x) => x.textContent = ip || "IP-de-la-PC");
+  aviso.style.display = "block"; f.style.display = "none";
+  if (!local && !ip) { est.textContent = "Escribe la IP de la PC (la muestra puente_sim.py al arrancar) y toca «Reintentar»."; return; }
+  est.textContent = "Buscando la PC…";
+  try {
+    const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 4000);
+    const r = await fetch(base + "api/estado", { signal: ctrl.signal, cache: "no-store" }); clearTimeout(t);
+    if (!r.ok) throw new Error(r.status);
+    f.src = base + "sim.html"; f.style.display = "block"; aviso.style.display = "none";
+  } catch (_) {
+    f.removeAttribute("src");
+    est.textContent = "No encuentro la PC" + (ip && !local ? " en " + ip : "") + ". Revisa los pasos de abajo.";
+  }
+}
+$("sim_reintentar").onclick = () => { S.simIP = $("sim_ip").value.trim(); guardar(); abrirSim(true); };
+
 // =================== navegación entre secciones ===================
 document.querySelectorAll("#lado button").forEach((b) => b.onclick = () => irA(b.dataset.s));
 const DENTRO_DE_MAS = { plan: 1, pre: 1, herr: 1 };       // secciones que se abren desde «Más»
@@ -168,6 +194,8 @@ function irA(s, pagina) {
   if (s === "mapa" && (typeof MapaVista !== "undefined")) MapaVista.redibujar();
   if (s === "cartas") pintarCartas();
   if (s === "mas") pintarMas();
+  document.body.classList.toggle("en-sim", s === "sim");   // en el Simulador no se ve la barra de vuelo real
+  if (s === "sim") abrirSim();
   const sec = $("s_" + s); if (sec && !sec.classList.contains("paginas")) sec.scrollTop = 0;
 }
 document.addEventListener("click", (ev) => { if (ev.target.closest("[data-volver]")) irA("mas"); });
@@ -680,7 +708,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v23";
+const APP_VERSION = "v24";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.

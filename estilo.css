@@ -16,6 +16,11 @@ button{font:inherit;cursor:pointer}
 #lado button.on{background:var(--azul);opacity:1}
 #lado button.rojo{color:#ff8a80;opacity:.95}
 #lado button.rojo.on{background:var(--rojo);color:#fff}
+#lado button.sim{margin-top:auto;color:#7fd3ff}
+#s_sim.on{padding:calc(env(safe-area-inset-top) + var(--extra-top,0px)) 0 0;overflow:hidden;background:var(--barra)}
+body.en-sim #barra{display:none}
+#sim_marco{border:0;width:100%;height:100%;display:none;background:#0b0f15}
+#sim_aviso{margin:14px;display:none}
 #centro{flex:1;display:flex;flex-direction:column;min-width:0}
 /* ---------- barra superior ---------- */
 #barra{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;background:var(--barra);color:var(--barratxt);flex:none}
