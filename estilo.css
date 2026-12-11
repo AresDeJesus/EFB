@@ -296,6 +296,11 @@ html.ios-corto .ov_zoom{bottom:12px}
 /* ===== v17: barras nítidas en el iPad =====
    En la captura del iPad, las barras fijas (arriba y abajo) salían borrosas y lo que se desliza (las páginas)
    nítido: Safari rasterizaba las barras a menor resolución. Cada barra va en su propia capa, como las páginas. */
+/* franja simple (v27): hacia · destino · ETA · fuente, en una sola fila */
+#franja.franja4{display:grid!important;grid-template-columns:1.3fr 1fr 1fr 1fr!important}
+#franja.franja4 .cel{padding:6px 10px}
+#franja.franja4 .cel b{font-size:24px}
+#franja.franja4 #f_dist_i{display:block;margin:0;font-size:13px;opacity:.75}
 #barra,#lado,#dr,#franja{transform:translateZ(0);-webkit-transform:translateZ(0);backface-visibility:hidden;-webkit-font-smoothing:antialiased}
 /* ===== v19: espacio extra arriba (ajustable en Más) para salir del desenfoque de iOS bajo la hora ===== */
 #barra{padding-top:calc(env(safe-area-inset-top) + 10px + var(--extra-top,0px));min-height:calc(env(safe-area-inset-top) + 54px + var(--extra-top,0px))}
@@ -330,3 +335,8 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
   .cfila .cacc{grid-area:acc}.cfila .cacc .chip{padding:8px 12px;font-size:14px}
 }
 .cotra{display:block;width:100%;margin-top:6px;padding:11px;border:1.5px dashed var(--line);border-radius:10px;background:none;color:var(--sub);font:inherit;font-weight:700}
+
+/* autorización ATC: lo previsto (rellenado por la app) en celeste hasta que lo confirmes o cambies */
+input.previsto,textarea.previsto{color:var(--cian,#5ac8fa);font-style:italic}
+.chip.on.previsto{outline:2px dashed var(--cian,#5ac8fa);outline-offset:2px}
+#pl_pista .chip small{opacity:.7;font-weight:600;margin-left:3px}

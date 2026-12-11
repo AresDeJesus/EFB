@@ -538,12 +538,15 @@ function pintarAltitud() {
   const bm = document.querySelector('#lado button[data-s="mas"]'); if (bm) bm.classList.toggle("alerta", a.some((x) => x.nivel === "rojo"));
   S._altMal = a.some((x) => x.nivel === "rojo");
 }
+// minutos → «1 h 05» / «1:05» (redondea antes de partir: 59.6 min = 1 h 00, no «0 h 60»)
+function hm(min, sep = " h ") { const m = Math.round(min); return Math.floor(m / 60) + sep + String(m % 60).padStart(2, "0"); }
 function pintarPlan() {
   for (const k of ["fecha", "gs", "umbral", "alt", "hsal", "reglas"]) $(k).value = S[k];
   pintarPlanificador();
+  aplicarAtcPrevisto();
   const T = tramos();
   const msSal = horaSalida(), tot = T[T.length - 1].acc, mTot = minutosHasta(0, tot, msSal), z = (x) => String(Math.round(x) % 360).padStart(3, "0");
-  $("b_ruta").textContent = rutaIds().join(" → ") + `  ·  ${tot.toFixed(0)} NM  ·  ${Math.floor(mTot / 60)}:${String(Math.round(mTot % 60)).padStart(2, "0")} h`;
+  $("b_ruta").textContent = rutaIds().join(" → ") + `  ·  ${tot.toFixed(0)} NM  ·  ${hm(mTot, ":")} h`;
   const gph = (AVIONES[S.avion] || {}).gph;
   $("tramos").innerHTML = "<tr><th>Tramo</th><th>MC</th><th>Viento</th><th>HDG (M)</th><th>GS</th><th>NM</th><th>Tiempo</th></tr>" +
     T.map((t) => { const r = triangulo(t, msSal);
@@ -568,7 +571,7 @@ const FORM_ATC = `
   <label>Viraje a la altura de seguridad</label><div class="chips" data-grupo="atc_vir"><button class="chip">IZQUIERDA</button><button class="chip">DERECHA</button></div>
   <div class="fila3"><div><label>Altitud (ft)</label><input data-k="atc_alt" inputmode="numeric"></div>
   <div><label>Pista</label><input data-k="atc_pista" inputmode="numeric"></div>
-  <div><label>Transponder</label><input data-k="atc_xpdr" inputmode="numeric" maxlength="4"></div></div>
+  <div><label>Transponder</label><input data-k="atc_xpdr" inputmode="numeric" maxlength="4" placeholder="ATC · STBY"></div></div>
   <div class="fila"><div><label>Frecuencia salida</label><input data-k="atc_freq" inputmode="decimal"></div>
   <div><label>QNH</label><input data-k="atc_qnh" inputmode="numeric"></div></div>
   <label>Notas / enmiendas</label><textarea data-k="atc_notas"></textarea>
@@ -597,10 +600,54 @@ document.addEventListener("click", (e) => {
   }
 });
 function enlazarCampos(raiz) {
-  raiz.querySelectorAll("[data-k]").forEach((el) => { if (document.activeElement !== el) el.value = S.campos[el.dataset.k] || ""; });
-  raiz.querySelectorAll("[data-grupo]").forEach((g) => g.querySelectorAll(".chip").forEach((c) =>
-    c.classList.toggle("on", S.chips[g.dataset.grupo] === c.textContent)));
+  const A = S.atcAuto || {};
+  raiz.querySelectorAll("[data-k]").forEach((el) => {
+    if (document.activeElement !== el) el.value = S.campos[el.dataset.k] || "";
+    el.classList.toggle("previsto", !!A[el.dataset.k] && A[el.dataset.k] === S.campos[el.dataset.k]);
+  });
+  raiz.querySelectorAll("[data-grupo]").forEach((g) => g.querySelectorAll(".chip").forEach((c) => {
+    c.classList.toggle("on", S.chips[g.dataset.grupo] === c.textContent);
+    c.classList.toggle("previsto", A["chip:" + g.dataset.grupo] === c.textContent && S.chips[g.dataset.grupo] === c.textContent);
+  }));
 }
+// ---------- autorización ATC prevista: se rellena con el plan y queda en celeste hasta que la corrijas con lo que diga ATC ----------
+function pistaSalida() {
+  const o = ruta()[0], p = punto(o.id); if (!p || !p.pistas) return null;
+  if (S.pistaSal && S.pistaSal.ad === o.id && p.pistas.some((x) => x[0] === S.pistaSal.id)) return p.pistas.find((x) => x[0] === S.pistaSal.id);
+  const M = typeof Meteo !== "undefined" ? Meteo.datos() : null, m = M && M.metar[o.id];
+  const v = typeof vientoPistas === "function" && m && Date.now() - m.obs * 1000 < 3 * 3600000 ? vientoPistas(p, m) : null;
+  return v && v.mejor ? p.pistas.find((x) => x[0] === v.mejor.id) : null;      // sin METAR: la eliges tú
+}
+function atcPrevisto() {
+  const r = ruta(), o = r[0], d = r[r.length - 1], T = tramos(), pista = pistaSalida(), M = typeof Meteo !== "undefined" ? Meteo.datos() : null;
+  const m = M && M.metar[o.id] && Date.now() - M.metar[o.id].obs * 1000 < 3 * 3600000 ? M.metar[o.id] : null;
+  const v = { atc_lim: o.id === d.id ? "LOCAL" : d.id, atc_alt: String(S.alt || "") };
+  if (pista) v.atc_pista = pista[0];
+  if (m && m.altim) v.atc_qnh = String(Math.round(m.altim));
+  // viraje sugerido: del rumbo de pista (QFU magnético de la 10-9) hacia el rumbo magnético del primer tramo
+  if (pista && T[0]) { const dif = ((T[0].mc - pista[1] + 540) % 360) - 180; if (Math.abs(dif) >= 15) v["chip:atc_vir"] = dif < 0 ? "IZQUIERDA" : "DERECHA"; }
+  return v;
+}
+function aplicarAtcPrevisto() {
+  const A = S.atcAuto = S.atcAuto || {}, v = atcPrevisto();
+  for (const [k, val] of Object.entries(v)) {
+    if (k.startsWith("chip:")) { const g = k.slice(5); if (!S.chips[g] || S.chips[g] === A[k]) { S.chips[g] = val; A[k] = val; } }
+    else if (!S.campos[k] || S.campos[k] === A[k]) { S.campos[k] = val; A[k] = val; }
+  }
+  for (const k of Object.keys(A)) if (!(k in v) && (k.startsWith("chip:") ? S.chips[k.slice(5)] === A[k] : S.campos[k] === A[k])) {
+    if (k.startsWith("chip:")) S.chips[k.slice(5)] = null; else S.campos[k] = ""; delete A[k];
+  }
+  guardar(); enlazarCampos(document);
+  const o = ruta()[0], p = punto(o.id), ps = pistaSalida();
+  if ($("pl_pista")) $("pl_pista").innerHTML = p && p.pistas ? `<label>Pista de salida en ${o.id}</label><div class="chips">` +
+    p.pistas.map(([id, q]) => `<button class="chip ${ps && ps[0] === id ? "on" : ""}" data-pista="${id}">${id} <small>${String(q).padStart(3, "0")}°</small></button>`).join("") +
+    `</div><p class="nota">${S.pistaSal && S.pistaSal.ad === o.id ? "Elegida por ti." : ps ? "Según el viento del METAR (la de más viento de frente)." : "Sin METAR reciente: elígela tú."} Lo celeste es lo previsto: cámbialo con lo que diga ATC.</p>` : "";
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pista]"); if (!b) return;
+  S.pistaSal = { ad: ruta()[0].id, id: b.dataset.pista }; aplicarAtcPrevisto();
+});
+document.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.k; if (k && S.atcAuto) { delete S.atcAuto[k]; e.target.classList.remove("previsto"); } });
 
 // =================== cartas guardadas (IndexedDB) ===================
 const BD = new Promise((ok, mal) => {
@@ -872,6 +919,7 @@ function tick() {
   $("f_tc").textContent = String(Math.round(aMag(e.tc, e.var || 0)) % 360).padStart(3, "0");     // rumbo magnético
   $("f_ete").textContent = mmss(e.eteSig ?? min(e.dSig));
   $("f_dest").textContent = e.dDest.toFixed(0);
+  if ($("f_dist_i")) $("f_dist").textContent = e.dSig < 10 ? e.dSig.toFixed(1) : e.dSig.toFixed(0);
   $("f_eta").textContent = e.activo ? new Date(Date.now() + (e.eteDest ?? min(e.dDest)) * 60000 / S.sim).toTimeString().slice(0, 5) : "—";
   $("f_gs").textContent = Math.round(e.gs);
   $("f_hdg").textContent = e.hdg == null ? "—" : String(Math.round(aMag(e.hdg, e.var || 0)) % 360).padStart(3, "0");
@@ -902,7 +950,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v26";
+const APP_VERSION = "v27";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.

@@ -105,7 +105,7 @@ function pintarInicio() {
   let h = `<div class="card ini_plan">
     <small class="ini_k">${volando ? "EN VUELO" : "VUELO PLANEADO"} · ${esc(S.avion)} · ${S.fecha ? new Date(S.fecha + "T12:00").toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" }) : "hoy"} ${esc(S.hsal || "")}</small>
     <div class="ini_ruta">${ids.map(esc).join(" → ")}</div>
-    <div class="ini_datos"><span><b>${tot.toFixed(0)}</b> NM</span><span><b>${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, "0")}</b> min</span><span><b>${S.alt}</b> ft</span>
+    <div class="ini_datos"><span><b>${tot.toFixed(0)}</b> NM</span><span><b>${hm(min)}</b> min</span><span><b>${S.alt}</b> ft</span>
       ${gph ? `<span><b>${(min / 60 * gph).toFixed(1)}</b> gal</span>` : ""}<span>llegada <b>${hLocal(llegada)}</b></span>
       ${ocaso ? `<span>sol se pone <b>${hLocal(ocaso)}</b></span>` : ""}</div>`;
   if (ocaso && llegada > ocaso - 30 * 60000) h += `<div class="aviso rojo">Llegas ${llegada > ocaso ? "después de" : "a menos de 30 min de"} la puesta del sol en ${esc(ids[ids.length - 1])} (${hLocal(ocaso)} local).</div>`;

@@ -4,6 +4,7 @@ const MapaVista = (() => {
   const cv = $("mapa"), cx = cv.getContext("2d");
   let centro = null;            // {lat,lon} cuando el usuario mueve el mapa
   let nmPx = 0.12;              // NM por píxel (zoom)
+  let autoZoom = true;          // en vuelo: el zoom sigue al avión; se apaga al hacer zoom a mano y vuelve con «Seguir»
   let seguir = true, refActual = null;
   const M = window.MAPA || null;
   if (!M) $("m_aviso").textContent = "Mapa base no cargado";
@@ -40,6 +41,11 @@ const MapaVista = (() => {
     const fuera = e.activo && !dentroDelMapa(e.pos), verRuta = fuera && S.fase !== "vuelo";
     const ref = seguir ? (e.activo && !verRuta ? { lat: e.pos.lat, lon: e.pos.lon, fy: rumboArriba ? 0.68 : 0.5 } : Object.assign({ fy: 0.5 }, medio))
                        : Object.assign({ fy: 0.5 }, centro || e.pos);
+    // zoom automático siguiendo al avión: que se vean el avión y el próximo punto (hasta que el piloto haga zoom a mano)
+    if (autoZoom && seguir && e.activo && !verRuta && e.dSig != null) {
+      const meta = Math.min(1.2, Math.max(0.04, e.dSig * 1.25 / (Math.min(W, H) * (rumboArriba ? 0.6 : 0.45))));
+      nmPx += (meta - nmPx) * 0.35; if (Math.abs(meta - nmPx) / meta < 0.02) nmPx = meta;
+    }
     refActual = ref; const P = proy(ref, rot, W, H);
     const C = { mar: css("--mar"), tierra: css("--tierra"), via: css("--via"), rio: css("--rio"), urb: css("--urb"),
                 txt: css("--lugar"), sub: css("--sub"), mag: css("--mag"), rojo: css("--rojo"), verde: css("--verde"),
@@ -286,10 +292,10 @@ const MapaVista = (() => {
   const fin = (ev) => { toques.delete(ev.pointerId); if (toques.size < 2) dist0 = 0; };
   cv.addEventListener("pointerup", fin); cv.addEventListener("pointercancel", fin);
   cv.addEventListener("wheel", (ev) => { ev.preventDefault(); zoomA(nmPx * (ev.deltaY > 0 ? 1.15 : 0.87)); }, { passive: false });
-  function zoomA(n) { nmPx = Math.min(2.5, Math.max(0.012, n)); redibujar(); }      // 2.5 NM/px: cabe toda la costa
+  function zoomA(n) { autoZoom = false; nmPx = Math.min(2.5, Math.max(0.012, n)); redibujar(); }      // 2.5 NM/px: cabe toda la costa
   $("m_mas").onclick = () => zoomA(nmPx / 1.5);
   $("m_menos").onclick = () => zoomA(nmPx * 1.5);
-  $("m_centrar").onclick = () => { seguir = true; centro = null; $("m_centrar").classList.add("on"); redibujar(); };
+  $("m_centrar").onclick = () => { seguir = true; autoZoom = true; centro = null; $("m_centrar").classList.add("on"); redibujar(); };
   $("m_orient").onclick = () => { S.orient = S.orient === "rumbo" ? "norte" : "rumbo"; guardar(); $("m_orient").textContent = S.orient === "rumbo" ? "TRK↑" : "N↑"; redibujar(); };
   $("m_orient").textContent = S.orient === "rumbo" ? "TRK↑" : "N↑";
   window.addEventListener("resize", () => redibujar());
