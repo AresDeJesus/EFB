@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -63,9 +63,10 @@
       <!-- ============ PLAN: ruta, salida, llegada ============ -->
       <section id="s_plan" class="seccion">
         <button class="volver" data-volver>‹ Inicio</button>
+        <nav id="pl_pasos" class="pasos"><button data-paso="1"><i>1</i><span>Ruta</span></button><button data-paso="2"><i>2</i><span>Viento</span></button><button data-paso="3"><i>3</i><span>Clima</span></button><button data-paso="4"><i>4</i><span>NOTAM</span></button><button data-paso="5"><i>5</i><span>Salida y llegada</span></button></nav>
         <div class="col2">
-          <div class="card">
-            <h2>Planificar vuelo</h2>
+          <div class="card" data-paso="1">
+            <h2>Ruta y avión</h2>
             <div class="fila">
               <div><label>Avión</label><select id="pl_avion"></select></div>
               <div><label>Fecha</label><input id="fecha" type="date"></div>
@@ -74,11 +75,11 @@
             <div id="pl_puntos"></div>
             <div class="fila">
               <div><select id="pl_agregar"></select></div>
-              <div><button class="btn gris" id="pl_invertir">⇅ Invertir (vuelta)</button></div>
+              <div><button class="btn gris" id="pl_invertir">⇅ Invertir</button></div>
             </div>
             <div class="fila">
               <div><select id="ruta"></select></div>
-              <div><button class="btn gris" id="pl_guardar">Guardar esta ruta</button></div>
+              <div><button class="btn gris" id="pl_guardar">Guardar ruta</button></div>
             </div>
             <details id="pl_nuevo" class="pl_nuevo"><summary>+ Punto nuevo (aeródromo o punto de notificación de la AIP)</summary>
               <div class="fila"><div><label>Identificador</label><input id="pl_id" placeholder="SPEO" autocapitalize="characters"></div>
@@ -105,7 +106,7 @@
             <table id="tramos" class="tabla"></table>
             <p class="nota" id="fuentes"></p>
           </div>
-          <div class="card">
+          <div class="card" data-paso="2">
             <h2>Viento de la ruta y mejor altitud</h2>
             <p class="nota" id="v_estado"></p>
             <button class="btn" id="b_viento">Descargar / actualizar viento</button>
@@ -121,7 +122,7 @@
             <button class="btn gris" id="b_windy">Ver la ruta en Windy</button>
             <p class="nota">Descárgalo con internet el día del vuelo (en tierra). Es pronóstico de modelo (Open-Meteo), no observación: compara con METAR/ATIS y corrige con el viento manual si no cuadra. Rumbos verdaderos.</p>
           </div>
-          <div class="card">
+          <div class="card" data-paso="3">
             <h2>Clima y peligros de la ruta</h2>
             <p class="nota" id="mt_estado"></p>
             <div id="mt_sigmet"></div>
@@ -129,7 +130,7 @@
             <a class="btn gris" id="mt_awc" target="_blank" rel="noopener">Ver en aviationweather.gov (respaldo)</a>
             <p class="nota">METAR, TAF y SIGMET de la FIR Lima (aviationweather.gov), actualizados cada 30 min. Los SIGMET vigentes salen también en el mapa. Es una ayuda: no reemplaza el briefing oficial de CORPAC ni la información de ATS.</p>
           </div>
-          <div class="card" id="notam_card">
+          <div class="card" id="notam_card" data-paso="4">
             <h2>NOTAM de la ruta</h2>
             <p class="nota" id="nt_estado"></p>
             <div id="nt_lista"></div>
@@ -141,11 +142,11 @@
             <div class="fila"><button class="btn gris" id="nt_leer">Revisar NOTAM</button><button class="btn gris" id="nt_borrar">Borrar</button></div>
             <p class="nota">La página de CORPAC no deja que otras apps lean los NOTAM: cópialos ahí (selecciona todo → Copiar) y pégalos aquí. La app los ordena por aeródromo y marca en rojo los que cierran pista o aeródromo o dejan fuera de servicio una radioayuda. Lee siempre el texto completo: esta revisión no reemplaza el briefing oficial.</p>
           </div>
-          <div class="card">
+          <div class="card" data-paso="5">
             <h2>Salida · autorización ATC</h2>
             <div id="form_atc"></div>
           </div>
-          <div class="card">
+          <div class="card" data-paso="5">
             <h2>Llegada esperada · <span id="dest_nombre"></span></h2>
             <p class="nota">La carta elegida se abre sola al llegar a la distancia de «Abrir carta a (NM)», o antes con «Carta llegada» en el mapa. Ya en tierra: botón ▣ EN TIERRA → carta de tierra.</p>
             <div class="chips" id="cartas_chips"></div>
@@ -157,6 +158,7 @@
             <button class="btn gris" id="b_verllegada">Ver carta ahora</button>
           </div>
         </div>
+      <div class="pl_nav"><button class="btn gris" id="pl_ant">‹ Anterior</button><button class="btn" id="pl_sig">Siguiente ›</button></div>
       </section>
 
       <!-- ============ SECCIONES CON PÁGINAS (del PDF) ============ -->
@@ -200,7 +202,7 @@
       <!-- ============ CARTAS ============ -->
       <section id="s_cartas" class="seccion">
         <div class="card">
-          <h2>Cartas guardadas en este iPad</h2>
+          <h2>Cartas guardadas en este aparato</h2>
           <p class="nota">«Elegir» → escoge la foto de la carta en Fototeca o Archivos. Queda guardada en la app y funciona sin internet. Hazlo dentro de la app instalada (icono de inicio). Cartas Jeppesen de la escuela: confirmar vigencia (AIP/NOTAM).</p>
           <div id="cartas_lista"></div>
           <input type="file" id="selector" accept="image/*" style="display:none">

@@ -82,6 +82,31 @@ body.en-sim #barra{display:none}
 .ini_l{font-size:15px;margin:5px 0;line-height:1.4}.ini_l>span:first-child{color:var(--sub)}
 details.ajustes>summary{cursor:pointer;list-style:none;margin:18px 2px 8px}
 details.ajustes>summary::before{content:"▸ ";color:var(--sub)}details.ajustes[open]>summary::before{content:"▾ "}
+/* antes de salir */
+.prep h2{display:flex;align-items:baseline}.prep h2 small{margin-left:auto;color:var(--sub);font-size:14px}
+.prep_f{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:4px 0}
+.prep_c{flex:0 0 34px;height:34px;border-radius:50%;border:2px solid var(--sub);background:none;color:#fff;font-size:17px;font-weight:900;display:grid;place-items:center}
+.prep_c:disabled{opacity:1;border-style:dashed}
+.prep_f.ok .prep_c{background:var(--verde);border-color:var(--verde);border-style:solid}
+.prep_f.mal .prep_c{background:var(--rojo);border-color:var(--rojo);border-style:solid}
+.prep_f.viejo .prep_c{border-color:var(--ambar);color:var(--ambar);border-style:solid}
+.prep_t{flex:1;min-width:0;text-align:left;background:none;border:0;color:var(--txt);padding:10px 0;font:inherit}
+.prep_t b{display:block;font-size:16.5px}.prep_t small{display:block;color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prep_f.ok .prep_t b{color:var(--sub)}
+.prep_ir{color:var(--sub);font-size:24px;padding-right:4px}
+.seccion_t{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:26px 2px 4px;border-top:1px solid var(--line);padding-top:18px}
+/* planificar: pasos */
+.pasos{display:flex;gap:6px;margin:0 0 12px;overflow-x:auto;position:sticky;top:0;z-index:3;background:var(--bg);padding:6px 0}
+.pasos button{flex:1 0 auto;display:flex;align-items:center;gap:7px;justify-content:center;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--sub);font:700 15px/1 inherit}
+.pasos button i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--panel);font-size:13px;font-weight:900}
+.pasos button.hecho i{background:var(--verde);color:#fff}
+.pasos button.on{background:var(--azul,#3b82f6);border-color:transparent;color:#fff}.pasos button.on i{background:#fff3;color:#fff}
+#s_plan .card[data-paso]{display:none}
+#s_plan[data-paso="1"] .card[data-paso="1"],#s_plan[data-paso="2"] .card[data-paso="2"],#s_plan[data-paso="3"] .card[data-paso="3"],
+#s_plan[data-paso="4"] .card[data-paso="4"],#s_plan[data-paso="5"] .card[data-paso="5"]{display:block}
+#s_plan:not([data-paso="5"]) .col2{grid-template-columns:1fr}
+.pl_nav{display:flex;gap:10px;margin:6px 0 20px}.pl_nav .btn{flex:1;margin:0}
+@media (max-width:560px){.pasos button span{display:none}.pasos button.on span{display:inline}}
 /* planificar */
 .pl_p{display:flex;align-items:center;gap:8px;padding:8px 10px;margin:6px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:17px}
 .pl_p small{color:var(--sub);font-size:13px;flex:1}
@@ -148,7 +173,8 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--cian)}
 #franja .cel small{display:block;font-size:10px;font-weight:800;opacity:.6;letter-spacing:.06em}
 #franja .cel b{font-size:22px;font-variant-numeric:tabular-nums}
 #franja .cel i{font-style:normal;font-size:12px;opacity:.6;margin-left:2px}
-#franja .cel.fuente{display:flex;align-items:center;justify-content:center;flex:1.2}
+#franja .cel.fuente{display:flex;align-items:center;justify-content:center;flex:1.2;min-width:0;overflow:hidden}
+#franja .cel.fuente .tag{white-space:normal;text-align:center;max-width:100%;line-height:1.15;font-size:11.5px;padding:4px 6px}
 #lienzo{flex:1;position:relative;min-height:0;background:var(--mar);touch-action:none}
 #mapa{position:absolute;inset:0;width:100%;height:100%;display:block}
 .mbtn{position:absolute;display:flex;flex-direction:column;gap:8px;right:12px}
@@ -296,4 +322,11 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .cfila.ok .cnom{color:var(--cian);font-weight:800}
 .cfila .tag{justify-self:start}
 .cfila .cacc{display:flex;gap:6px;justify-content:flex-end}
+.cfila>*{min-width:0}
+/* celular: nombre y estado arriba, botones a la derecha en la misma fila (sin salirse de la pantalla) */
+@media (max-width:560px){
+  .cfila{grid-template-columns:1fr auto;grid-template-areas:"nom acc" "tag acc";row-gap:2px;padding:8px 0}
+  .cfila .cnom{grid-area:nom;font-size:16px;padding:2px 0}.cfila .tag{grid-area:tag;font-size:10px;padding:2px 7px}
+  .cfila .cacc{grid-area:acc}.cfila .cacc .chip{padding:8px 12px;font-size:14px}
+}
 .cotra{display:block;width:100%;margin-top:6px;padding:11px;border:1.5px dashed var(--line);border-radius:10px;background:none;color:var(--sub);font:inherit;font-weight:700}

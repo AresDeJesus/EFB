@@ -164,6 +164,8 @@ function minutosHasta(s, sFin, ms) {   // tiempo (min) de s a sFin por la ruta
   return m;
 }
 
+// iPad (también el que se presenta como Mac): el iPad Wi-Fi no tiene GPS; su ubicación sale de las redes Wi-Fi cercanas
+const ES_IPAD = /iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function estado() {
   const T = tramos(), total = T[T.length - 1].acc, dst = destino();
   if (gpsReciente()) {
@@ -179,15 +181,17 @@ function estado() {
         if (dp < 1.5 || (dp < 15 && Math.cos(rad(rumbo(t.a, pos) - t.tc)) > 0)) S.tramoGps++; else break;
       }
       const t = T[S.tramoGps], tc = rumbo(pos, t.a);
-      let f = gps.cel ? "GPS CEL" : "GPS";
-      if (gps.acc > 150) f += " ±" + (gps.acc >= 1000 ? (gps.acc / 1000).toFixed(1) + "km" : gps.acc + "m");
-      if (edad > GPS_FRESCO) f += " " + Math.round(edad / 1000) + "s";
-      return { pos, fuente: f, sig: t.a, dSig: dist(pos, t.a), tc, var: t.var, trk: pos.trk ?? tc, dDest: dist(pos, dst),
+      // celular (tiene GPS): «GPS ±8 m»; con mala señal (>50 m) «GPS débil». iPad Wi-Fi (sin GPS): «UBICACIÓN WI-FI ±1.2 km»
+      const acc = gps.acc != null ? (gps.acc >= 1000 ? (gps.acc / 1000).toFixed(1) + " km" : Math.round(gps.acc) + " m") : "?";
+      const tipo = gps.cel ? (gps.acc > 50 ? "debil" : "gps") : ES_IPAD ? "red" : gps.acc > 50 ? "debil" : "gps";
+      let f = tipo === "red" ? "WI-FI ±" + acc : (gps.cel ? "GPS CEL" : "GPS") + (tipo === "debil" ? " DÉBIL" : "") + " ±" + acc;
+      if (edad > GPS_FRESCO) f += " · " + Math.round(edad / 1000) + " s";
+      return { pos, fuente: f, tipo, real: true, sig: t.a, dSig: dist(pos, t.a), tc, var: t.var, trk: pos.trk ?? tc, dDest: dist(pos, dst),
                gs: mueve ? gps.kt : S.gs, activo: true, hdg: null, viento: vientoTramo(t, Date.now()) };
     }
   }
   const s = Math.min(recorrido(), total), p = puntoEn(s), ms = Date.now(), tri = triangulo(p.tramo, ms);
-  return { pos: p, fuente: S.t0 ? "ESTIMADA" : "EN TIERRA", sig: p.tramo.a, dSig: p.tramo.acc - s, tc: p.tramo.tc, var: p.tramo.var,
+  return { pos: p, fuente: S.t0 ? "ESTIMADA" : "EN TIERRA", tipo: "estimada", real: false, sig: p.tramo.a, dSig: p.tramo.acc - s, tc: p.tramo.tc, var: p.tramo.var,
            trk: p.tramo.tc, hdg: tri.hdg, viento: tri.w, dDest: total - s, gs: tri.gs, activo: !!S.t0,
            eteSig: minutosHasta(s, p.tramo.acc, ms), eteDest: minutosHasta(s, total, ms) };
 }
@@ -231,11 +235,28 @@ function irA(s, pagina) {
   if (s === "mapa" && (typeof MapaVista !== "undefined")) MapaVista.redibujar();
   if (s === "cartas") pintarCartas();
   if (s === "mas") pintarMas();
+  if (s === "plan") ponerPaso(S.pagina.plan || 1);
   document.body.classList.toggle("en-sim", s === "sim");   // en el Simulador no se ve la barra de vuelo real
   if (s === "sim") abrirSim();
   const sec = $("s_" + s); if (sec && !sec.classList.contains("paginas")) sec.scrollTop = 0;
 }
 document.addEventListener("click", (ev) => { if (ev.target.closest("[data-volver]")) irA("mas"); });
+// ---------- Planificar vuelo en 5 pasos ----------
+const PASOS = 5;
+function ponerPaso(n) {
+  n = Math.max(1, Math.min(PASOS, +n || 1)); S.pagina.plan = n; guardar();
+  $("s_plan").dataset.paso = n;
+  $("pl_pasos").querySelectorAll("button").forEach((b) => {
+    b.classList.toggle("on", +b.dataset.paso === n);
+    b.classList.toggle("hecho", !!(typeof estadoPrep === "function" && estadoPrep()["p" + b.dataset.paso] === "ok"));
+  });
+  $("pl_ant").style.visibility = n > 1 ? "visible" : "hidden";
+  $("pl_sig").textContent = n < PASOS ? "Siguiente ›" : "Listo · volver a Inicio";
+  $("s_plan").scrollTop = 0;
+}
+$("pl_pasos").querySelectorAll("button").forEach((b) => b.onclick = () => ponerPaso(b.dataset.paso));
+$("pl_ant").onclick = () => ponerPaso((+S.pagina.plan || 1) - 1);
+$("pl_sig").onclick = () => (+S.pagina.plan || 1) < PASOS ? ponerPaso((+S.pagina.plan || 1) + 1) : irA("mas");
 
 // =================== Más: lo que no hace falta en vuelo ===================
 function pintarMas() {
@@ -245,12 +266,12 @@ function pintarMas() {
                  nlim: "⚖", nperf: "🛫", nperf2: "📈", calc: "🧮", borrador: "✎", maniobras: "📐", minimos: "🔧", mas: "💡", inicio: "ℹ" };
   // v23: agrupado por para qué sirve (antes: 17 tarjetas en dos montones)
   const GRUPOS = [
-    ["Preparar el vuelo", ["plan", "pyb", "pyb2", "wx"]],
     ["Performance", ["perf", "perf2", "perf3", "perf4"]],
+    ["Peso y balance", ["pyb", "pyb2"]],
     ["Datos del avión", ["vlim", "vlim2", "minimos", "flujos"]],
     ["Herramientas", ["nav", "calc", "borrador", "maniobras"]],
     ["Notas del 172N", ["nlim", "nperf", "nperf2"]],
-    ["Otros", ["inicio"]],
+    ["Otros", ["wx", "inicio"]],
   ];
   const OCULTAS = ["cartas", "mas"];     // Cartas tiene su botón abajo; "mas" era un índice que repetía todo
   const todas = {};
@@ -259,16 +280,17 @@ function pintarMas() {
   pag("herr").filter((p) => !OCULTAS.includes(p.id)).forEach((p) => todas[p.id] = p.id === "inicio"
     ? tile("ℹ", "Portada y aviso", "Qué incluye este EFB", "herr:inicio")
     : tile(ICON[p.id] || "•", p.corto || p.titulo, p.sub, "herr:" + p.id));
-  const usadas = new Set(GRUPOS.flatMap((g) => g[1]));
+  delete todas.plan;          // Planificar vuelo ya está arriba (botón grande y «Antes de salir»)
+  const usadas = new Set(GRUPOS.flatMap((g) => g[1]).concat(["plan"]));
   const sueltas = Object.keys(todas).filter((k) => !usadas.has(k));   // páginas nuevas sin grupo: van a Herramientas
   const htmlGrupos = GRUPOS.map(([nom, ids], gi) => {
     const t = ids.filter((k) => todas[k]).map((k) => todas[k]).concat(nom === "Herramientas" ? sueltas.map((k) => todas[k]) : []);
-    return t.length ? `<h2 class="grupo"${gi ? "" : ' style="margin-top:0"'}>${nom}</h2><div class="rejilla">${t.join("")}</div>` : "";
+    return t.length ? `<h2 class="grupo">${nom}</h2><div class="rejilla">${t.join("")}</div>` : "";
   }).join("");
   const sa = (() => { const t = document.createElement("div"); t.style.cssText = "position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top)"; document.body.appendChild(t); const v = parseFloat(getComputedStyle(t).paddingTop) || 0; t.remove(); return v; })();
   const diag = `${innerWidth}×${innerHeight} · hora ${sa}px · pantalla ${screen.width}×${screen.height} · ×${window.devicePixelRatio} · ${navigator.standalone ? "app" : "Safari"}${document.documentElement.classList.contains("ios-corto") ? " · corto" : ""}`;
   if (typeof pintarInicio === "function") pintarInicio();
-  $("mas_tiles").innerHTML = htmlGrupos + `<p class="nota" style="margin:14px 2px 0;text-align:right">EFB Vuelo · versión ${APP_VERSION}<br><small>${diag}</small></p>`;
+  $("mas_tiles").innerHTML = `<h2 class="seccion_t">Herramientas y datos del avión</h2>` + htmlGrupos + `<p class="nota" style="margin:14px 2px 0;text-align:right">EFB Vuelo · versión ${APP_VERSION}<br><small>${diag}</small></p>`;
   $("mas_tiles").querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => {
     const [sec, pid] = b.dataset.acc.split(":"); irA(sec, pid);
   });
@@ -356,13 +378,13 @@ const fmtCoord = (v, esLat) => { const a = Math.abs(v), g = Math.floor(a), m = (
 function pintarPlanificador() {
   const ids = rutaIds(), todos = Object.keys(PUNTOS).concat(Object.keys(S.misPuntos || {}).filter((k) => !PUNTOS[k]));
   $("pl_avion").innerHTML = Object.keys(AVIONES).map((k) => `<option ${k === S.avion ? "selected" : ""}>${k}</option>`).join("");
-  $("ruta").innerHTML = `<option value="">— Cargar una ruta guardada —</option>` + Object.keys(todasRutas()).map((k) => `<option>${esc(k)}</option>`).join("");
+  $("ruta").innerHTML = `<option value="">Rutas guardadas</option>` + Object.keys(todasRutas()).map((k) => `<option>${esc(k)}</option>`).join("");
   $("pl_puntos").innerHTML = ids.map((id, i) => { const p = punto(id);
     return `<div class="pl_p"><span class="pl_n">${i === 0 ? "SALIDA" : i === ids.length - 1 ? "LLEGADA" : i}</span>
       <b>${esc(id)}</b> <small>${esc(p.nombre || "")}${p.aprox ? " (aprox.)" : ""}${PUNTOS[id] ? "" : " · tuyo"}</small>
       <span class="pl_acc"><button data-sub="${i}" ${i ? "" : "disabled"}>▲</button><button data-baj="${i}" ${i < ids.length - 1 ? "" : "disabled"}>▼</button>
       <button data-qui="${i}" ${ids.length > 2 ? "" : "disabled"}>✕</button></span></div>`; }).join("");
-  $("pl_agregar").innerHTML = `<option value="">+ Agregar punto…</option>` + todos.map((k) => `<option value="${esc(k)}">${esc(k)} · ${esc(punto(k).nombre || "")}</option>`).join("");
+  $("pl_agregar").innerHTML = `<option value="">+ Punto</option>` + todos.map((k) => `<option value="${esc(k)}">${esc(k)} · ${esc(punto(k).nombre || "")}</option>`).join("");
   $("pl_mios").innerHTML = Object.keys(S.misPuntos || {}).length ? "Tus puntos: " + Object.entries(S.misPuntos).map(([k, p]) =>
     `<span class="chip">${esc(k)} ${fmtCoord(p.lat, true)} ${fmtCoord(p.lon, false)} <button data-borrar="${esc(k)}">✕</button></span>`).join(" ") : "";
   const mover = (i, d) => { const a = ids.slice(); [a[i], a[i + d]] = [a[i + d], a[i]]; nuevaRuta(a); };
@@ -521,7 +543,7 @@ function pintarPlan() {
   pintarPlanificador();
   const T = tramos();
   const msSal = horaSalida(), tot = T[T.length - 1].acc, mTot = minutosHasta(0, tot, msSal), z = (x) => String(Math.round(x) % 360).padStart(3, "0");
-  $("b_ruta").textContent = rutaIds().join(" → ") + `  ·  ${tot.toFixed(0)} NM  ·  ${mmss(mTot)}`;
+  $("b_ruta").textContent = rutaIds().join(" → ") + `  ·  ${tot.toFixed(0)} NM  ·  ${Math.floor(mTot / 60)}:${String(Math.round(mTot % 60)).padStart(2, "0")} h`;
   const gph = (AVIONES[S.avion] || {}).gph;
   $("tramos").innerHTML = "<tr><th>Tramo</th><th>MC</th><th>Viento</th><th>HDG (M)</th><th>GS</th><th>NM</th><th>Tiempo</th></tr>" +
     T.map((t) => { const r = triangulo(t, msSal);
@@ -796,7 +818,7 @@ function terminar() { if (confirm("¿Terminar el vuelo?")) {
 let drClave = "";
 function pintarDR(e) {
   e = e || ultimo || estado();
-  const T = tramos(), conGps = /^GPS/.test(e.fuente) && gpsVivo(), volando = !!S.t0;
+  const T = tramos(), conGps = e.real && gpsVivo(), volando = !!S.t0;
   // con posición estimada: «Sobre X» solo de los puntos que faltan
   let sig = 0; if (volando && !conGps) { const s = recorrido(); sig = T.findIndex((t) => s < t.acc - 0.5) + 1; if (sig <= 0) sig = T.length; }
   const clave = [volando, conGps, sig, S.fase, S.aterrizado, ruta().map((p) => p.id).join()].join("|");
@@ -856,7 +878,7 @@ function tick() {
   $("f_viento").textContent = e.viento ? `${String(Math.round(e.viento.dir)).padStart(3, "0")}/${Math.round(e.viento.vel)}` : "—";
   const ft = $("f_fuente");
   ft.textContent = e.fuente + (S.sim > 1 ? " ×" + S.sim : "");
-  ft.style.background = /^GPS/.test(e.fuente) ? "var(--verde)" : e.fuente === "ESTIMADA" ? "var(--ambar)" : "var(--sub)";
+  ft.style.background = e.tipo === "gps" ? "var(--verde)" : e.real || e.fuente === "ESTIMADA" ? "var(--ambar)" : "var(--sub)";
   pintarDR(e);
 
   if (e.activo && S.fase === "vuelo" && !S.abierta && !S.aterrizado && e.dDest <= S.umbral) { S.abierta = true; guardar(); abrirCarta(true); avisar(); }
@@ -880,7 +902,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v25";
+const APP_VERSION = "v26";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.

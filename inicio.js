@@ -62,6 +62,39 @@ function bloqueAero(id, rol) {
   return h + "</div>";
 }
 
+// ---------- «Antes de salir»: lo que falta revisar para este vuelo ----------
+// Los automáticos se calculan; los manuales los marca el piloto y se reinician al cambiar ruta o fecha.
+function clavePrep() { return rutaIds().join("-") + "|" + S.fecha; }
+function prepManual() { if (!S.prep || S.prep.clave !== clavePrep()) S.prep = { clave: clavePrep(), m: {} }; return S.prep.m; }
+function estadoPrep() {
+  const em = typeof Meteo !== "undefined" ? Meteo.edad() : Infinity, n = typeof Notam !== "undefined" ? Notam.resumen() : { nada: true };
+  const vEdad = S.viento ? (Date.now() - S.viento.bajado) / 60000 : Infinity, m = prepManual();
+  return {
+    p1: S._altMal ? "mal" : "ok",
+    p2: vEdad < 180 ? "ok" : S.viento ? "viejo" : "falta",
+    p3: em < 90 ? (Meteo.sigmetRuta().some((s) => s.d === 0) ? "mal" : "ok") : em < 180 ? "viejo" : "falta",
+    p4: n.nada ? "falta" : n.viejo ? "viejo" : n.rojos.length ? "mal" : "ok",
+    p5: m.p5 ? "ok" : "falta", pyb: m.pyb ? "ok" : "falta", perf: m.perf ? "ok" : "falta", comb: m.comb ? "ok" : "falta",
+  };
+}
+function htmlPrep() {
+  const E = estadoPrep(), T = tramos(), min = minutosHasta(0, T[T.length - 1].acc, horaSalida()), gph = (AVIONES[S.avion] || {}).gph;
+  const items = [
+    ["p1", "Ruta y altitud", rutaIds().join(" → ") + ` · ${S.alt} ft ${S.reglas || "VFR"}`, "plan:1"],
+    ["p2", "Viento y mejor altitud", S.viento ? "pronóstico " + Meteo.hace(S.viento.bajado) : "sin descargar", "plan:2"],
+    ["p3", "Clima y SIGMET", typeof Meteo !== "undefined" && Meteo.datos() ? "METAR/TAF " + Meteo.hace(Date.now() - Meteo.edad() * 60000) : "sin datos", "plan:3"],
+    ["p4", "NOTAM", S.notam ? "pegados " + Meteo.hace(S.notam.t) : "copiar de CORPAC y pegar", "plan:4"],
+    ["pyb", "Peso y balance", S.avion, "pre:pyb", 1],
+    ["perf", "Performance despegue y aterrizaje", "con la altitud de densidad de hoy", "pre:perf", 1],
+    ["comb", "Combustible", gph ? `ruta ${(min / 60 * gph).toFixed(1)} gal (${gph} gal/h) + reserva` : "", "plan:1", 1],
+    ["p5", "Salida y llegada (ATC, cartas)", "autorización, frecuencias, carta de llegada", "plan:5", 1],
+  ];
+  const ic = { ok: "✓", mal: "!", viejo: "↻", falta: "" }, hechos = items.filter((i) => E[i[0]] === "ok").length;
+  return `<div class="card prep"><h2>Antes de salir <small>${hechos}/${items.length}</small></h2>` + items.map(([k, tit, sub, acc, manual]) =>
+    `<div class="prep_f ${E[k]}"><button class="prep_c" ${manual ? `data-marca="${k}"` : "disabled"} title="${manual ? "Marcar hecho" : "Se revisa solo"}">${ic[E[k]]}</button>
+      <button class="prep_t" data-acc="${acc}"><b>${tit}</b><small>${esc(sub)}</small></button><span class="prep_ir">›</span></div>`).join("") +
+    `<p class="nota">Los 4 primeros se revisan solos. Los demás márcalos tú (se borran al cambiar la ruta o la fecha).</p></div>`;
+}
 function pintarInicio() {
   const el = $("inicio_hero"); if (!el) return;
   const ids = rutaIds(), T = tramos(), tot = T[T.length - 1].acc, ms = horaSalida(), min = minutosHasta(0, tot, ms);
@@ -82,16 +115,13 @@ function pintarInicio() {
   // clima viejo y NOTAM
   const em = typeof Meteo !== "undefined" ? Meteo.edad() : Infinity;
   if (em > 180) h += `<div class="aviso rojo">Clima viejo (${em === Infinity ? "sin datos" : Meteo.hace(Date.now() - em * 60000)}): no decidas con él. Revísalo en Planificar vuelo → respaldo.</div>`;
-  else if (em > 90) h += `<div class="aviso">Clima desactualizado (${Meteo.hace(Date.now() - em * 60000)}).</div>`;
+  // aquí solo lo crítico; lo pendiente está en «Antes de salir»
   if (typeof Notam !== "undefined" && !volando) {
     const n = Notam.resumen();
-    if (n.nada) h += `<div class="aviso">NOTAM sin revisar: cópialos de CORPAC y pégalos en Planificar vuelo.</div>`;
-    else {
-      h += n.rojos.map((x) => `<div class="aviso rojo">NOTAM ${esc(x.lugares.join(" "))}: ${esc(x.E.slice(0, 110))}${x.E.length > 110 ? "…" : ""}</div>`).join("");
-      h += `<div class="ini_l"><span>NOTAM</span> <b>${n.total}</b> vigentes en tu ruta · pegados ${Meteo.hace(n.t)}${n.viejo ? ` · <span class="vfrente">más de 12 h: vuelve a copiarlos</span>` : ""}</div>`;
-    }
+    if (!n.nada) h += n.rojos.map((x) => `<div class="aviso rojo">NOTAM ${esc(x.lugares.join(" "))}: ${esc(x.E.slice(0, 110))}${x.E.length > 110 ? "…" : ""}</div>`).join("");
   }
   h += `<div class="ini_btns"><button class="btn" id="ini_plan">✈ Planificar vuelo</button><button class="btn gris" id="ini_mapa">⌖ ${volando ? "Volver al mapa" : "Ver en el mapa"}</button></div></div>`;
+  if (!volando) h += htmlPrep();
   h += `<div class="col2 ini_ads"><div class="card">${bloqueAero(ids[0], "SALIDA")}</div><div class="card">${bloqueAero(ids[ids.length - 1], "LLEGADA")}</div></div>`;
   // bitácora
   const B = (S.bitacora || []).slice(-5).reverse();
@@ -100,6 +130,8 @@ function pintarInicio() {
       <td>${b.ater ? hLocal(b.ater) : "—"}</td><td>${b.ater ? mmss((b.ater - b.desp) / 60000) : "—"}</td></tr>`).join("") +
     `</table><p class="nota">Horas locales tomadas de los botones EN VUELO y EN TIERRA. Pásalas a tu bitácora oficial.</p></div>`;
   el.innerHTML = h;
-  $("ini_plan").onclick = () => irA("plan");
+  $("ini_plan").onclick = () => irA("plan", 1);
+  el.querySelectorAll(".prep [data-acc]").forEach((b) => b.onclick = () => { const [s, p] = b.dataset.acc.split(":"); irA(s, p); });
+  el.querySelectorAll("[data-marca]").forEach((b) => b.onclick = () => { const m = prepManual(); m[b.dataset.marca] = !m[b.dataset.marca]; guardar(); pintarInicio(); });
   $("ini_mapa").onclick = () => irA("mapa");
 }

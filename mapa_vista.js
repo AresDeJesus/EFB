@@ -247,17 +247,18 @@ const MapaVista = (() => {
     const [x, y] = P(e.pos.lat, e.pos.lon);
     // línea de rumbo 5 min por delante
     const nm5 = e.gs * 5 / 60, a = rad(e.trk - rot);
-    cx.strokeStyle = /^GPS/.test(e.fuente) ? C.verde : C.ambar; cx.lineWidth = 2.5; cx.setLineDash([4, 5]);
+    cx.strokeStyle = e.tipo === "gps" ? C.verde : C.ambar; cx.lineWidth = 2.5; cx.setLineDash([4, 5]);
     cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + Math.sin(a) * nm5 / nmPx, y - Math.cos(a) * nm5 / nmPx); cx.stroke(); cx.setLineDash([]);
     cx.save(); cx.translate(x, y); cx.rotate(a); cx.scale(1.6, 1.6);
-    cx.fillStyle = /^GPS/.test(e.fuente) ? C.verde : C.ambar; cx.strokeStyle = "#fff"; cx.lineWidth = 1.6;
+    cx.fillStyle = e.tipo === "gps" ? C.verde : C.ambar; cx.strokeStyle = "#fff"; cx.lineWidth = 1.6;
     cx.beginPath();
     cx.moveTo(0, -18); cx.lineTo(3, -6); cx.lineTo(16, 0); cx.lineTo(16, 4); cx.lineTo(3, 1); cx.lineTo(2, 11);
     cx.lineTo(7, 15); cx.lineTo(7, 18); cx.lineTo(0, 16); cx.lineTo(-7, 18); cx.lineTo(-7, 15); cx.lineTo(-2, 11);
     cx.lineTo(-3, 1); cx.lineTo(-16, 4); cx.lineTo(-16, 0); cx.lineTo(-3, -6); cx.closePath(); cx.fill(); cx.stroke();
     cx.restore();
-    if (!/^GPS/.test(e.fuente)) {
-      cx.font = "900 12px -apple-system,Segoe UI"; cx.lineWidth = 3.5; cx.strokeStyle = "#000c"; cx.strokeText("POSICIÓN ESTIMADA", x + 30, y + 36); cx.fillStyle = C.ambar; cx.fillText("POSICIÓN ESTIMADA", x + 30, y + 36);
+    if (e.tipo !== "gps") {          // debajo del avión: de dónde sale la posición si no es GPS bueno
+      const t = e.tipo === "red" ? "UBICACIÓN WI-FI (APROX.)" : e.tipo === "debil" ? "GPS DÉBIL" : "POSICIÓN ESTIMADA";
+      cx.font = "900 12px -apple-system,Segoe UI"; cx.lineWidth = 3.5; cx.strokeStyle = "#000c"; cx.strokeText(t, x + 30, y + 36); cx.fillStyle = C.ambar; cx.fillText(t, x + 30, y + 36);
     }
   }
 
