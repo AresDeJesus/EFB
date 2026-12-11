@@ -124,11 +124,15 @@ const Meteo = (() => {
       (M.errores && M.errores.length ? ` · <span class="vfrente">${esc(M.errores.join(" · "))}</span>` : "");
     // SIGMET: primero los que tocan la ruta
     const act = activos().map((s) => Object.assign({ d: distRutaArea(s) }, s)).sort((a, b) => a.d - b.d);
-    $("mt_sigmet").innerHTML = act.length ? act.map((s) => `<div class="aviso ${s.d === 0 ? "rojo" : s.d < 25 ? "" : "info"}">
+    const es = edadSigmet(), hs = new Date(ms).toISOString().slice(11, 16) + "Z";
+    const sigViejo = es > 60 ? `<div class="aviso ${es > 120 ? "rojo" : ""}"><b>SIGMET sin actualizar desde ${hs} (${hace(ms)}).</b>
+      Puede haber SIGMET nuevos que la app no ve. Revísalos en aviationweather o en el briefing de CORPAC antes de salir.</div>` : "";
+    $("mt_sigmet").innerHTML = sigViejo + (act.length ? act.map((s) => `<div class="aviso ${s.d === 0 ? "rojo" : s.d < 25 ? "" : "info"}">
         <b>SIGMET ${esc(s.serie || "")} · ${esc(nombre(s))}</b> ${fl(s.base)}–${fl(s.tope)} · hasta ${hz(s.hasta)}
         · ${s.d === 0 ? "<b>CRUZA TU RUTA</b>" : `a ${Math.round(s.d)} NM de la ruta`}
         <details><summary>Texto</summary><pre class="crudo">${esc(s.raw || "")}</pre></details></div>`).join("")
-      : `<div class="aviso info" style="border-color:var(--verde)">Sin SIGMET vigentes en la FIR Lima.</div>`;
+      : es > 60 ? `<div class="aviso info">En los datos de las ${hs} no queda ningún SIGMET vigente (no quiere decir que no haya ahora).</div>`
+      : `<div class="aviso info" style="border-color:var(--verde)">Sin SIGMET vigentes en la FIR Lima.</div>`);
     // aeródromos: los de la ruta primero
     const ids = ruta().map((p) => p.id), otros = Object.keys(Object.assign({}, M.metar, M.taf)).filter((i) => !ids.includes(i)).sort();
     const tarjeta = (i) => {
@@ -155,9 +159,10 @@ const Meteo = (() => {
   }
   // aviso arriba a la izquierda, sin tapar los botones de zoom (columna derecha); devuelve el alto ocupado
   function aviso(cx, W) {
-    const cruza = activos().find((s) => distRutaArea(s) === 0);
-    if (cruza) {
-      const t = `⚠ SIGMET ${nombre(cruza)} cruza la ruta · hasta ${hz(cruza.hasta)}`;
+    const cruza = activos().find((s) => distRutaArea(s) === 0), es = edadSigmet();
+    if (cruza || (M && es > 60)) {
+      const t = cruza ? `⚠ SIGMET ${nombre(cruza)} cruza la ruta · hasta ${hz(cruza.hasta)}`
+        : `⚠ SIGMET sin actualizar (${hace(Date.parse(M.bajado))}): revísalos aparte`;
       cx.font = "800 14px -apple-system,Segoe UI";
       const max = Math.min(460, W - 110), lineas = [];
       for (const pal of t.split(" ")) {
@@ -165,7 +170,7 @@ const Meteo = (() => {
         if (ult != null && cx.measureText(ult + " " + pal).width <= max - 24) lineas[lineas.length - 1] = ult + " " + pal; else lineas.push(pal);
       }
       const w = Math.max(...lineas.map((l) => cx.measureText(l).width)) + 24, h = 12 + lineas.length * 19, x = 10, y = 10;
-      cx.fillStyle = "#b3261ee6"; cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, w, h, 8) : cx.rect(x, y, w, h); cx.fill();
+      cx.fillStyle = cruza ? "#b3261ee6" : "#a16207e6"; cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, w, h, 8) : cx.rect(x, y, w, h); cx.fill();
       cx.fillStyle = "#fff"; lineas.forEach((l, i) => cx.fillText(l, x + 12, y + 21 + i * 19));
       return y + h;
     }
@@ -176,5 +181,5 @@ const Meteo = (() => {
   setInterval(() => { if (navigator.onLine && !document.hidden) cargar(); }, 10 * 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && navigator.onLine) cargar(); });
   const sigmetRuta = () => activos().map((s) => Object.assign({ d: distRutaArea(s), nombre: nombre(s) }, s));
-  return { cargar, pintar, dibujar, aviso, datos: () => M, sigmetRuta, hace, edad };
+  return { cargar, pintar, dibujar, aviso, edadSigmet, datos: () => M, sigmetRuta, hace, edad };
 })();

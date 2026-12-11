@@ -72,7 +72,8 @@ function estadoPrep() {
   return {
     p1: S._altMal ? "mal" : "ok",
     p2: vEdad < 180 ? "ok" : S.viento ? "viejo" : "falta",
-    p3: em < 90 ? (Meteo.sigmetRuta().some((s) => s.d === 0) ? "mal" : "ok") : em < 180 ? "viejo" : "falta",
+    // clima listo solo si el METAR Y los SIGMET están al día (los SIGMET solo llegan por GitHub)
+    p3: em < 90 && Meteo.edadSigmet() < 90 ? (Meteo.sigmetRuta().some((s) => s.d === 0) ? "mal" : "ok") : Math.max(em, Meteo.edadSigmet()) < 180 ? "viejo" : em < 180 ? "viejo" : "falta",
     p4: n.nada ? "falta" : n.viejo ? "viejo" : n.rojos.length ? "mal" : "ok",
     p5: m.p5 ? "ok" : "falta", pyb: m.pyb ? "ok" : "falta", perf: m.perf ? "ok" : "falta", comb: m.comb ? "ok" : "falta",
   };
@@ -82,7 +83,7 @@ function htmlPrep() {
   const items = [
     ["p1", "Ruta y altitud", rutaIds().join(" → ") + ` · ${S.alt} ft ${S.reglas || "VFR"}`, "plan:1"],
     ["p2", "Viento y mejor altitud", S.viento ? "pronóstico " + Meteo.hace(S.viento.bajado) : "sin descargar", "plan:2"],
-    ["p3", "Clima y SIGMET", typeof Meteo !== "undefined" && Meteo.datos() ? "METAR/TAF " + Meteo.hace(Date.now() - Meteo.edad() * 60000) : "sin datos", "plan:3"],
+    ["p3", "Clima y SIGMET", typeof Meteo !== "undefined" && Meteo.datos() ? "METAR/TAF " + Meteo.hace(Date.now() - Meteo.edad() * 60000) + " · SIGMET " + Meteo.hace(Date.now() - Meteo.edadSigmet() * 60000) : "sin datos", "plan:3"],
     ["p4", "NOTAM", S.notam ? "pegados " + Meteo.hace(S.notam.t) : "copiar de CORPAC y pegar", "plan:4"],
     ["pyb", "Peso y balance", S.avion, "pre:pyb", 1],
     ["perf", "Performance despegue y aterrizaje", "con la altitud de densidad de hoy", "pre:perf", 1],
@@ -114,6 +115,8 @@ function pintarInicio() {
   else if (cerca.length) h += `<div class="aviso">SIGMET a menos de 25 NM de la ruta: ${cerca.map((s) => esc(s.nombre)).join(", ")}</div>`;
   // clima viejo y NOTAM
   const em = typeof Meteo !== "undefined" ? Meteo.edad() : Infinity;
+  const es = typeof Meteo !== "undefined" ? Meteo.edadSigmet() : Infinity;
+  if (es > 60 && es < Infinity && em <= 180) h += `<div class="aviso">SIGMET sin actualizar (${Meteo.hace(Date.now() - es * 60000)}): puede haber SIGMET nuevos que la app no ve. Revísalos en aviationweather o CORPAC.</div>`;
   if (em > 180) h += `<div class="aviso rojo">Clima viejo (${em === Infinity ? "sin datos" : Meteo.hace(Date.now() - em * 60000)}): no decidas con él. Revísalo en Planificar vuelo → respaldo.</div>`;
   // aquí solo lo crítico; lo pendiente está en «Antes de salir»
   if (typeof Notam !== "undefined" && !volando) {
