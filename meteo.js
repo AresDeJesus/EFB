@@ -69,6 +69,38 @@ const Meteo = (() => {
     return { raw: t, cat, obs: f / 1000, wdir: v[1] ? (v[1] === "VRB" ? "VRB" : +v[1]) : null, wspd: v[2] ? +v[2] : null, wgst: v[3] ? +v[3] : null,
       visib, clouds, temp: n(tq[1]), dewp: n(tq[2]), altim: q[1] ? +q[1] : a[1] ? Math.round(+a[1] / 100 * 33.8639) : null, directo: true };
   }
+  // ---------- TAF a una hora: qué grupos rigen (base/FM/BECMG) y qué TEMPO/PROB pueden pasar ----------
+  function tafEn(raw, ms) {
+    if (!raw) return null;
+    const t = raw.replace(/\s+/g, " ").replace(/=$/, "").trim(), ahora = new Date();
+    const fecha = (dd, hh, mi = 0) => {     // DDHH del mes actual (o del siguiente/anterior si salta)
+      let f = Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), +dd, +hh, +mi);
+      if (f < Date.now() - 20 * 86400000) f = Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth() + 1, +dd, +hh, +mi);
+      if (f > Date.now() + 20 * 86400000) f = Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth() - 1, +dd, +hh, +mi);
+      return f;
+    };
+    const per = (s) => { const m = s.match(/^(\d{2})(\d{2})\/(\d{2})(\d{2})$/); return m ? [fecha(m[1], m[2]), fecha(m[3], m[4])] : null; };
+    // cortar en grupos: FMddhhmm, BECMG, TEMPO, PROBnn [TEMPO]
+    const partes = t.split(/ (?=FM\d{6}|BECMG |TEMPO |PROB\d{2} )/);
+    const cab = partes.shift(), vig = per((cab.match(/ (\d{4}\/\d{4}) /) || [])[1] || "");
+    const limpio = (s) => s.replace(/ ?T[XN]M?\d{2}\/\d{4}Z/g, "").trim();
+    let base = limpio(cab.replace(/^.*? \d{4}\/\d{4} /, "")), extra = [];
+    if (vig && (ms < vig[0] || ms > vig[1])) return { fuera: true, base: null, extra: [] };
+    for (const p of partes) {
+      if (/^FM/.test(p)) { const m = p.match(/^FM(\d{2})(\d{2})(\d{2}) (.*)$/); if (m && fecha(m[1], m[2], m[3]) <= ms) { base = limpio(m[4]); extra = []; } continue; }
+      const m = p.match(/^(BECMG|TEMPO|PROB\d{2}(?: TEMPO)?) (\d{4}\/\d{4}) ?(.*)$/); if (!m) continue;
+      const v = per(m[2]); if (!v) continue;
+      if (m[1] === "BECMG") { if (ms >= v[0]) base = base + " → " + limpio(m[3]); }
+      else if (ms >= v[0] && ms <= v[1]) extra.push(m[1] + " " + limpio(m[3]));
+    }
+    return { base, extra };
+  }
+  const tafTxt = (raw, ms, etiqueta) => {
+    const r = tafEn(raw, ms); if (!r) return "";
+    const h = new Date(ms).toISOString().slice(11, 16) + "Z";
+    if (r.fuera) return `<div class="taf_en"><b>${etiqueta} ${h}:</b> el TAF no cubre esa hora.</div>`;
+    return `<div class="taf_en"><b>TAF a tu ${etiqueta} (${h}):</b> ${esc(r.base)}${r.extra.map((x) => `<br><span class="vfrente">${esc(x)}</span>`).join("")}</div>`;
+  };
   let ultimoDirecto = 0;
   async function respaldoDirecto() {
     if (!M || Date.now() - ultimoDirecto < 9 * 60000) return;
@@ -107,6 +139,8 @@ const Meteo = (() => {
     } catch (_) { /* sin internet: queda la última copia */ }
     try { await respaldoDirecto(); } catch (_) {}
     pintar();
+    // con el METAR nuevo: pista de salida y QNH previstos en la autorización (sin tocar lo que escribió el piloto)
+    if (typeof aplicarAtcPrevisto === "function") { aplicarAtcPrevisto(); if (typeof enlazarCampos === "function") enlazarCampos(document); }
     if (typeof MapaVista !== "undefined") MapaVista.redibujar();
     if (typeof pintarInicio === "function" && S.seccion === "mas") pintarInicio();
   }
@@ -124,24 +158,27 @@ const Meteo = (() => {
         : `Datos de ${esc(M.fuente)} · ${hace(ms)} (${new Date(ms).toISOString().slice(11, 16)}Z)`) +
       (M.errores && M.errores.length ? ` · <span class="vfrente">${esc(M.errores.join(" · "))}</span>` : "");
     // SIGMET: primero los que tocan la ruta
-    const act = activos().map((s) => Object.assign({ d: distRutaArea(s) }, s)).sort((a, b) => a.d - b.d);
+    const act = sigmetRuta().sort((a, b) => (b.enVuelo - a.enVuelo) || a.d - b.d);
     const es = edadSigmet(), hs = new Date(ms).toISOString().slice(11, 16) + "Z";
     const sigViejo = es > 60 ? `<div class="aviso ${es > 120 ? "rojo" : ""}"><b>SIGMET sin actualizar desde ${hs} (${hace(ms)}).</b>
       Puede haber SIGMET nuevos que la app no ve. Toca <b>↻ Actualizar clima ahora</b> (arriba) o revísalos en aviationweather o en el briefing de CORPAC antes de salir.</div>` : "";
-    $("mt_sigmet").innerHTML = sigViejo + (act.length ? act.map((s) => `<div class="aviso ${s.d === 0 ? "rojo" : s.d < 25 ? "" : "info"}">
+    $("mt_sigmet").innerHTML = sigViejo + (act.length ? act.map((s) => `<div class="aviso ${!s.enVuelo ? "info" : s.d === 0 ? "rojo" : s.d < 25 ? "" : "info"}">
         <b>SIGMET ${esc(s.serie || "")} · ${esc(nombre(s))}</b> ${fl(s.base)}–${fl(s.tope)} · hasta ${hz(s.hasta)}
-        · ${s.d === 0 ? "<b>CRUZA TU RUTA</b>" : `a ${Math.round(s.d)} NM de la ruta`}
+        · ${s.d === 0 ? "<b>CRUZA TU RUTA</b>" : `a ${Math.round(s.d)} NM de la ruta`}${s.enVuelo ? "" : " · <b>vence antes de tu salida</b> (revisa si lo renuevan)"}
         <details><summary>Texto</summary><pre class="crudo">${esc(s.raw || "")}</pre></details></div>`).join("")
       : es > 60 ? `<div class="aviso info">En los datos de las ${hs} no queda ningún SIGMET vigente (no quiere decir que no haya ahora).</div>`
       : `<div class="aviso info" style="border-color:var(--verde)">Sin SIGMET vigentes en la FIR Lima.</div>`);
     // aeródromos: los de la ruta primero
+    const VV = typeof ventanaVuelo === "function" ? ventanaVuelo() : { ini: Date.now(), fin: Date.now() };
     const ids = ruta().map((p) => p.id), otros = Object.keys(Object.assign({}, M.metar, M.taf)).filter((i) => !ids.includes(i)).sort();
     const tarjeta = (i) => {
       const m = M.metar[i], t = M.taf[i];
       const cat = m && m.cat ? `<span class="cat ${CAT[m.cat] || ""}">${m.cat}</span>` : "";
       const mv = m && Date.now() - m.obs * 1000 > 3 * 3600000;
       return `<div class="aero"><div class="aero_t"><b>${i}</b> ${mv ? "" : cat} <small class="${mv ? "vfrente" : ""}">${m ? hace(m.obs * 1000) + (mv ? " · METAR viejo" : "") : "sin METAR"}</small></div>` +
-        (m ? `<pre class="crudo${mv ? " tachado" : ""}">${esc(m.raw)}</pre>` : "") + (t ? `<pre class="crudo taf">${esc(t.raw)}</pre>` : "") + "</div>";
+        (m ? `<pre class="crudo${mv ? " tachado" : ""}">${esc(m.raw)}</pre>` : "") +
+        (t && i === ids[0] ? tafTxt(t.raw, VV.ini, "salida") : "") + (t && i === ids[ids.length - 1] && ids.length > 1 ? tafTxt(t.raw, VV.fin, "llegada") : "") +
+        (t ? `<pre class="crudo taf">${esc(t.raw)}</pre>` : "") + "</div>";
     };
     $("mt_aeros").innerHTML = ids.map(tarjeta).join("") +
       (otros.length ? `<details><summary>Otros aeródromos (${otros.length})</summary>${otros.map(tarjeta).join("")}</details>` : "");
@@ -198,6 +235,11 @@ const Meteo = (() => {
   cargar();
   setInterval(() => { if (navigator.onLine && !document.hidden) cargar(); }, 10 * 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && navigator.onLine) cargar(); });
-  const sigmetRuta = () => activos().map((s) => Object.assign({ d: distRutaArea(s), nombre: nombre(s) }, s));
-  return { cargar, pintar, dibujar, aviso, edadSigmet, datos: () => M, sigmetRuta, hace, edad };
+  // enVuelo: vigente en algún momento entre tu salida y tu llegada (margen 30 min)
+  const sigmetRuta = () => {
+    const v = typeof ventanaVuelo === "function" ? ventanaVuelo() : { ini: Date.now(), fin: Date.now() };
+    return activos().map((s) => Object.assign({ d: distRutaArea(s), nombre: nombre(s),
+      enVuelo: s.hasta * 1000 >= v.ini - 30 * 60000 && (s.desde || 0) * 1000 <= v.fin + 30 * 60000 }, s));
+  };
+  return { cargar, pintar, dibujar, aviso, edadSigmet, tafTxt, datos: () => M, sigmetRuta, hace, edad };
 })();

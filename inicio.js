@@ -59,6 +59,9 @@ function bloqueAero(id, rol) {
   } else if (v) h += `<div class="ini_l">Viento ${v.calma ? "en calma" : "variable " + v.vel + " kt"}</div>`;
   const d = densidad(p, m);
   if (d) h += `<div class="ini_l">QNH ${d.qnh} · ${d.oat} °C · altitud de presión ${d.pa.toLocaleString("es")} ft · <b>densidad ${d.da.toLocaleString("es")} ft</b></div>`;
+  // pronóstico a tu hora: salida (en el de salida) o llegada (en el de llegada)
+  const taf = M && M.taf && M.taf[id], VV = ventanaVuelo();
+  if (taf && Meteo.tafTxt) h += Meteo.tafTxt(taf.raw, /SALIDA/i.test(rol) ? VV.ini : VV.fin, /SALIDA/i.test(rol) ? "salida" : "llegada");
   return h + "</div>";
 }
 
@@ -73,7 +76,7 @@ function estadoPrep() {
     p1: S._altMal ? "mal" : "ok",
     p2: vEdad < 180 ? "ok" : S.viento ? "viejo" : "falta",
     // clima listo solo si el METAR Y los SIGMET están al día (los SIGMET solo llegan por GitHub)
-    p3: em < 90 && Meteo.edadSigmet() < 90 ? (Meteo.sigmetRuta().some((s) => s.d === 0) ? "mal" : "ok") : Math.max(em, Meteo.edadSigmet()) < 180 ? "viejo" : em < 180 ? "viejo" : "falta",
+    p3: em < 90 && Meteo.edadSigmet() < 90 ? (Meteo.sigmetRuta().some((s) => s.d === 0 && s.enVuelo) ? "mal" : "ok") : Math.max(em, Meteo.edadSigmet()) < 180 ? "viejo" : em < 180 ? "viejo" : "falta",
     p4: n.nada ? "falta" : n.viejo ? "viejo" : n.rojos.length ? "mal" : "ok",
     p5: m.p5 ? "ok" : "falta", pyb: m.pyb ? "ok" : "falta", perf: m.perf ? "ok" : "falta", comb: m.comb ? "ok" : "falta",
   };
@@ -87,7 +90,7 @@ function htmlPrep() {
     ["p4", "NOTAM", S.notam ? "pegados " + Meteo.hace(S.notam.t) : "copiar de CORPAC y pegar", "plan:4"],
     ["pyb", "Peso y balance", S.avion, "pre:pyb", 1],
     ["perf", "Performance despegue y aterrizaje", "con la altitud de densidad de hoy", "pre:perf", 1],
-    ["comb", "Combustible", gph ? `ruta ${(min / 60 * gph).toFixed(1)} gal (${gph} gal/h) + reserva` : "", "plan:1", 1],
+    ["comb", "Combustible", gph ? (() => { const c = combustible(); return `mínimo a bordo ${c.req.toFixed(1)} gal (viaje ${c.viaje.toFixed(1)} + rodaje ${c.rodaje.toFixed(1)} + reserva ${c.resMin} min)` + (c.sobra < 0 ? " · NO ALCANZA" : ""); })() : "", "plan:1", 1],
     ["p5", "Salida y llegada (ATC, cartas)", "autorización, frecuencias, carta de llegada", "plan:5", 1],
   ];
   const ic = { ok: "✓", mal: "!", viejo: "↻", falta: "" }, hechos = items.filter((i) => E[i[0]] === "ok").length;
@@ -101,18 +104,21 @@ function pintarInicio() {
   const ids = rutaIds(), T = tramos(), tot = T[T.length - 1].acc, ms = horaSalida(), min = minutosHasta(0, tot, ms);
   const gph = (AVIONES[S.avion] || {}).gph, o = punto(ids[0]), dst = punto(ids[ids.length - 1]);
   const llegada = ms + min * 60000, ocaso = horaSol(dst.lat, dst.lon, ms, false);
-  const sig = typeof Meteo !== "undefined" ? Meteo.sigmetRuta() : [], cruzan = sig.filter((s) => s.d === 0), cerca = sig.filter((s) => s.d > 0 && s.d < 25);
+  const sig = typeof Meteo !== "undefined" ? Meteo.sigmetRuta() : [], cruzan = sig.filter((s) => s.d === 0 && s.enVuelo),
+        cerca = sig.filter((s) => s.d > 0 && s.d < 25 && s.enVuelo), antes = sig.filter((s) => s.d === 0 && !s.enVuelo), VV = ventanaVuelo();
   const volando = !!S.t0;
   let h = `<div class="card ini_plan">
     <small class="ini_k">${volando ? "EN VUELO" : "VUELO PLANEADO"} · ${esc(S.avion)} · ${S.fecha ? new Date(S.fecha + "T12:00").toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" }) : "hoy"} ${esc(S.hsal || "")}</small>
     <div class="ini_ruta">${ids.map(esc).join(" → ")}</div>
-    <div class="ini_datos"><span><b>${tot.toFixed(0)}</b> NM</span><span><b>${hm(min)}</b> min</span><span><b>${S.alt}</b> ft</span>
-      ${gph ? `<span><b>${(min / 60 * gph).toFixed(1)}</b> gal</span>` : ""}<span>llegada <b>${hLocal(llegada)}</b></span>
+    <div class="ini_datos"><span><b>${tot.toFixed(0)}</b> NM</span><span><b>${hm(min)}</b></span><span><b>${S.alt}</b> ft</span>
+      ${gph ? `<span>mín. <b>${combustible().req.toFixed(1)}</b> gal</span>` : ""}<span>llegada <b>${hLocal(llegada)}</b></span>
       ${ocaso ? `<span>sol se pone <b>${hLocal(ocaso)}</b></span>` : ""}</div>`;
   if (ocaso && llegada > ocaso - 30 * 60000) h += `<div class="aviso rojo">Llegas ${llegada > ocaso ? "después de" : "a menos de 30 min de"} la puesta del sol en ${esc(ids[ids.length - 1])} (${hLocal(ocaso)} local).</div>`;
   if (S._altMal) h += `<div class="aviso rojo">La altitud ${S.alt} ft no cumple la tabla semicircular: revísala en Planificar vuelo.</div>`;
   if (cruzan.length) h += cruzan.map((s) => `<div class="aviso rojo">SIGMET ${esc(s.nombre)} cruza la ruta · hasta ${new Date(s.hasta * 1000).toISOString().slice(11, 16)}Z</div>`).join("");
   else if (cerca.length) h += `<div class="aviso">SIGMET a menos de 25 NM de la ruta: ${cerca.map((s) => esc(s.nombre)).join(", ")}</div>`;
+  if (!cruzan.length && antes.length) h += `<div class="aviso info">SIGMET ${esc(antes[0].nombre)} cruza la ruta pero vence a las ${new Date(antes[0].hasta * 1000).toISOString().slice(11, 16)}Z, antes de tu salida. Revisa antes de salir si lo renovaron.</div>`;
+  if (VV.salPasada) h = h.replace(`<div class="ini_ruta">`, `<div class="aviso">Tu hora de salida (${esc(S.hsal || "")} del ${esc(S.fecha || "")}) ya pasó: cámbiala en Planificar vuelo → 1 Ruta para que el clima, los SIGMET y el sol sean los de tu vuelo.</div><div class="ini_ruta">`);
   // clima viejo y NOTAM
   const em = typeof Meteo !== "undefined" ? Meteo.edad() : Infinity;
   const es = typeof Meteo !== "undefined" ? Meteo.edadSigmet() : Infinity;

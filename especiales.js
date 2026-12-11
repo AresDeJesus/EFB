@@ -22,6 +22,7 @@
           <tr><th>TOTAL</th><th></th><th data-o="tw" style="font-size:18px"></th><th data-o="cg" style="font-size:18px"></th><th data-o="tm" style="font-size:18px"></th></tr>
         </table></div>
         <div class="resultado" data-o="estado"></div>
+        <div class="resultado" data-o="ldg"></div>
         <p class="nota" data-o="fwd"></p>
         <canvas data-o="graf" style="width:100%;height:300px;display:block;margin-top:8px"></canvas>
         <p class="nota">Kg × 2.2046. Combustible × ${P.lim.lb_gal} lb/gal (usable máx. ${P.lim.comb_usable_gal} gal). Brazos: combustible ${P.brazo.combustible} · asientos ${P.brazo.piloto}${P.trasero ? " · trasero " + P.brazo.trasero : ""} · equipaje ${P.brazo.equipaje1} / ${P.brazo.equipaje2} in. Peso vacío: ${Object.entries(P.mats).map(([m, v]) => `${m} ${v[0]} lb / ${v[1]} in (${v[2]})`).join(" · ")}.</p>
@@ -58,9 +59,23 @@
         est.className = "resultado " + (e.length ? "mal" : "ok");
         est.textContent = e.length ? e.join(" · ") : `DENTRO DE LÍMITES · ${f1(TW)} lb · CG ${f2(CG)} in`;
         o("fwd").textContent = TW > 0 ? `Límites de CG a este peso: ${FWD.toFixed(2)} a ${E.aft} in · Máx. despegue ${L.max_despegue} lb · Rampa máx. ${L.max_rampa} lb` : "";
+        // al aterrizar: se quema el combustible de rodaje y del viaje del plan (el CG se mueve con el brazo del combustible)
+        const ol = o("ldg");
+        if (ol) {
+          const cb = typeof combustible === "function" ? combustible() : null, quema = cb ? cb.rodaje + cb.viaje : 0;
+          if (m && TW > 0 && g > 0 && cb && cb.gph) {
+            const gL = g - quema, wL = TW - quema * L.lb_gal, mL = TM - quema * L.lb_gal * B.combustible / 1000, cgL = mL * 1000 / wL;
+            const fL = wL <= E.peso_quiebre ? E.fwd_bajo : E.fwd_bajo + (E.fwd_max - E.fwd_bajo) * (wL - E.peso_quiebre) / (E.peso_max - E.peso_quiebre);
+            const okL = gL >= 0 && cgL >= fL && cgL <= E.aft;
+            ol.className = "resultado " + (okL ? "ok" : "mal");
+            ol.textContent = gL < 0 ? `No alcanza el combustible para el viaje del plan (faltan ${(-gL).toFixed(1)} gal)`
+              : `Al aterrizar en ${rutaIds().slice(-1)[0]} (${gL.toFixed(1)} gal): ${f1(wL)} lb · CG ${f2(cgL)} in ${okL ? "· dentro" : `· FUERA (${fL.toFixed(2)} – ${E.aft})`}`;
+          } else { ol.className = "resultado"; ol.textContent = ""; }
+        }
         grafico(o("graf"), E, m ? m[0] : null, TW, CG, !e.length);
       };
-      el.addEventListener("input", calc); el.addEventListener("click", () => setTimeout(calc, 0));
+      // después de que app.js guarde lo tecleado (su «input» va en document, después de este): si no, calcula con el valor anterior
+      el.addEventListener("input", () => setTimeout(calc, 0)); el.addEventListener("click", () => setTimeout(calc, 0));
       calc();
     },
   };
@@ -117,7 +132,7 @@
         <p class="nota">Si hay ráfaga se calcula con la ráfaga. Rojo: cruzado mayor que el demostrado o viento de cola.</p></div>
       <div class="card"><h2>Altitud de presión y densidad</h2>
         <div class="fila3"><div><label>Elevación ft</label><input data-k="pa_elev" inputmode="numeric"></div>
-        <div><label>QNH inHg</label><input data-k="pa_qnh" inputmode="decimal"></div><div><label>OAT °C</label><input data-k="pa_oat" inputmode="numeric"></div></div>
+        <div><label>QNH hPa o inHg</label><input data-k="pa_qnh" inputmode="decimal" placeholder="1013"></div><div><label>OAT °C</label><input data-k="pa_oat" inputmode="numeric"></div></div>
         <div class="fila"><div class="dato"><small>Alt. presión</small><b data-o="pa"></b></div><div class="dato"><small>Alt. densidad</small><b data-o="da"></b></div></div>
         <p class="nota">ISA = 15 − 2 °C por cada 1000 ft de altitud de presión.</p></div>`;
     },
@@ -140,11 +155,13 @@
           ox.className = "resultado " + (cc > xwDemo ? "mal" : "ok");
           oh.textContent = (h >= 0 ? "Frente " : "COLA ") + Math.abs(h) + " kt"; oh.className = "resultado " + (h < 0 ? "mal" : "ok");
         }
-        const e = n("pa_elev"), q = n("pa_qnh"), t = n("pa_oat"), PA = e === null || q === null ? null : (29.92 - q) * 1000 + e;
+        // QNH en hPa (Perú, p. ej. 1010) o en inHg (29.83): más de 100 = hPa
+        let q = n("pa_qnh"); if (q !== null && q > 100) q = q / 33.8639;
+        const e = n("pa_elev"), t = n("pa_oat"), PA = e === null || q === null ? null : (29.92 - q) * 1000 + e;
         o("pa").textContent = PA === null ? "" : Math.round(PA) + " ft";
         o("da").textContent = PA === null || t === null ? "" : Math.round(PA + (t - (15 - 2 * PA / 1000)) * 120) + " ft";
       };
-      el.addEventListener("input", calc); calc();
+      el.addEventListener("input", () => setTimeout(calc, 0)); calc();
     },
   };
 })();

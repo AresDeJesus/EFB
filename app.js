@@ -538,6 +538,37 @@ function pintarAltitud() {
   const bm = document.querySelector('#lado button[data-s="mas"]'); if (bm) bm.classList.toggle("alerta", a.some((x) => x.nivel === "rojo"));
   S._altMal = a.some((x) => x.nivel === "rojo");
 }
+// ventana del vuelo [salida, llegada] en ms: si la hora de salida ya pasó (o vas volando) cuenta desde ahora
+function ventanaVuelo() {
+  const T = tramos(), sal = horaSalida(), min = minutosHasta(0, T[T.length - 1].acc, sal);
+  const ini = S.t0 ? Date.now() : Math.max(sal, Date.now());
+  return { ini, fin: ini + min * 60000, salPasada: !S.t0 && sal < Date.now() - 30 * 60000, sal };
+}
+// combustible del plan: viaje + arranque/rodaje/despegue + reserva, contra el utilizable del avión
+function combustible() {
+  const A = AVIONES[S.avion] || {}, gph = A.gph || 0, T = tramos(), min = minutosHasta(0, T[T.length - 1].acc, horaSalida());
+  const rodaje = S.combRodaje != null && S.combRodaje !== "" ? +S.combRodaje : A.rodaje || 0;
+  const resMin = S.reservaMin != null && S.reservaMin !== "" ? +S.reservaMin : 30;
+  const viaje = min / 60 * gph, reserva = resMin / 60 * gph, req = viaje + rodaje + reserva, usable = A.usable || 0;
+  return { gph, min, viaje, rodaje, resMin, reserva, req, usable, sobra: usable - req, autonomia: gph ? (usable - rodaje) / gph * 60 : 0 };
+}
+function pintarCombustible() {
+  const el = $("pl_comb"); if (!el) return;
+  const c = combustible(); if (!c.gph) { el.innerHTML = ""; return; }
+  const mal = c.sobra < 0;
+  el.innerHTML = `<div class="comb ${mal ? "mal" : ""}">
+    <table class="tabla"><tr><th colspan="2">Combustible ${esc(S.avion)} · ${c.gph} gal/h</th></tr>
+      <tr><td>Viaje (${hm(c.min)})</td><td><b>${c.viaje.toFixed(1)}</b> gal</td></tr>
+      <tr><td>Arranque, rodaje y despegue <input id="pl_rodaje" inputmode="decimal" value="${c.rodaje}" style="width:64px;padding:4px 6px"></td><td><b>${c.rodaje.toFixed(1)}</b> gal</td></tr>
+      <tr><td>Reserva <input id="pl_reserva" inputmode="numeric" value="${c.resMin}" style="width:56px;padding:4px 6px"> min</td><td><b>${c.reserva.toFixed(1)}</b> gal</td></tr>
+      <tr><th>Mínimo a bordo</th><th>${c.req.toFixed(1)} gal</th></tr>
+      <tr><td>Utilizable (tanques llenos)</td><td>${c.usable} gal · sobran <b style="color:var(--${mal ? "rojo" : "verde"})">${c.sobra.toFixed(1)}</b></td></tr>
+      <tr><td>Autonomía con tanques llenos</td><td>${hm(c.autonomia)}</td></tr></table>
+    ${mal ? `<div class="aviso rojo">No alcanza: necesitas ${c.req.toFixed(1)} gal y el ${esc(S.avion)} lleva ${c.usable} utilizables. Agrega una escala.</div>` : ""}
+    <p class="nota">Sin ascenso ni desvío a alterno: súmalos si los tienes. Reserva VFR de día 30 min y de noche 45 min (confírmalo con tu escuela). El dato de rodaje es editable: pon el de tu POH.</p></div>`;
+  $("pl_rodaje").onchange = () => { S.combRodaje = $("pl_rodaje").value; guardar(); pintarPlan(); };
+  $("pl_reserva").onchange = () => { S.reservaMin = $("pl_reserva").value; guardar(); pintarPlan(); };
+}
 // minutos → «1 h 05» / «1:05» (redondea antes de partir: 59.6 min = 1 h 00, no «0 h 60»)
 function hm(min, sep = " h ") { const m = Math.round(min); return Math.floor(m / 60) + sep + String(m % 60).padStart(2, "0"); }
 function pintarPlan() {
@@ -552,8 +583,9 @@ function pintarPlan() {
     T.map((t) => { const r = triangulo(t, msSal);
       return `<tr><td>${t.de.id} → ${t.a.id}</td><td><b>${z(t.mc)}°</b><small style="display:block;color:var(--sub)">TC ${z(t.tc)}</small></td>
         <td>${r.w ? z(r.w.dir) + "/" + Math.round(r.w.vel) : "—"}</td><td><b>${z(aMag(r.hdg, t.var))}°</b></td>
-        <td><b>${Math.round(r.gs)}</b></td><td>${t.d.toFixed(0)}</td><td>${mmss(t.d / r.gs * 60)}</td></tr>`; }).join("") +
-    `<tr><th>Total</th><th></th><th></th><th></th><th></th><th>${tot.toFixed(0)}</th><th>${mmss(mTot)}${gph ? `<br>${(mTot / 60 * gph).toFixed(1)} gal` : ""}</th></tr>`;
+        <td><b>${Math.round(r.gs)}</b></td><td>${t.d.toFixed(0)}</td><td>${Math.round(t.d / r.gs * 60)} min</td></tr>`; }).join("") +
+    `<tr><th>Total</th><th></th><th></th><th></th><th></th><th>${tot.toFixed(0)}</th><th>${hm(mTot)}${gph ? `<br>${(mTot / 60 * gph).toFixed(1)} gal` : ""}</th></tr>`;
+  pintarCombustible();
   pintarViento(msSal);
   pintarAltitud();
   $("fuentes").innerHTML = ruta().map((p) => `<b>${p.id}</b> ${p.nombre}: ${p.fuente}`).join("<br>") +
@@ -639,9 +671,12 @@ function aplicarAtcPrevisto() {
   }
   guardar(); enlazarCampos(document);
   const o = ruta()[0], p = punto(o.id), ps = pistaSalida();
-  if ($("pl_pista")) $("pl_pista").innerHTML = p && p.pistas ? `<label>Pista de salida en ${o.id}</label><div class="chips">` +
+  // frecuencias del aeródromo de salida (de tus cartas 10-9), en el orden en que se usan
+  const fq = p ? [["ATIS", p.atis], ["Rodaje", p.gnd], ["Torre", p.twr], ["Aprox.", p.app && p.app !== p.twr ? p.app : null]].filter((x) => x[1]) : [];
+  if ($("pl_pista")) $("pl_pista").innerHTML = (fq.length ? `<div class="frecs"><small>FRECUENCIAS ${esc(o.id)}</small>${fq.map(([n, f]) => `<span><small>${n}</small><b>${f}</b></span>`).join("")}</div>` : "") +
+    (p && p.pistas ? `<label>Pista de salida en ${o.id}</label><div class="chips">` +
     p.pistas.map(([id, q]) => `<button class="chip ${ps && ps[0] === id ? "on" : ""}" data-pista="${id}">${id} <small>${String(q).padStart(3, "0")}°</small></button>`).join("") +
-    `</div><p class="nota">${S.pistaSal && S.pistaSal.ad === o.id ? "Elegida por ti." : ps ? "Según el viento del METAR (la de más viento de frente)." : "Sin METAR reciente: elígela tú."} Lo celeste es lo previsto: cámbialo con lo que diga ATC.</p>` : "";
+    `</div><p class="nota">${S.pistaSal && S.pistaSal.ad === o.id ? "Elegida por ti." : ps ? "Según el viento del METAR (la de más viento de frente)." : "Sin METAR reciente: elígela tú."} Lo celeste es lo previsto: cámbialo con lo que diga ATC.</p>` : "");
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-pista]"); if (!b) return;
@@ -943,14 +978,18 @@ for (const k of ["vm_on", "vm_dir", "vm_vel"]) $(k).oninput = $(k).onchange = ()
 $("b_windy").onclick = () => { const d = destino(), o = ruta()[0]; window.open(`https://www.windy.com/?${((o.lat + d.lat) / 2).toFixed(2)},${((o.lon + d.lon) / 2).toFixed(2)},8`, "_blank"); };
 
 // =================== arranque ===================
-if (!S.fecha) { const d = new Date(); S.fecha = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }   // fecha local, no UTC
+if (!S.fecha) {   // fecha local, no UTC; si la hora de salida de hoy ya pasó, el primer plan queda para mañana
+  let d = new Date(); const [h, m] = String(S.hsal || "09:00").split(":"), x = new Date(d); x.setHours(+h || 0, +m || 0, 0, 0);
+  if (x.getTime() < Date.now()) d = new Date(d.getTime() + 86400000);
+  S.fecha = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
 aplicarTema(); pintarAvion(); pintarPlan(); enlazarCampos(document); pintarFase();
 setInterval(tick, 1000);
 async function mantenerPantalla() { try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (_) {} }
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v31";
+const APP_VERSION = "v32";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.

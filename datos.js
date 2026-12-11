@@ -1,4 +1,4 @@
-// Datos SOLO de los documentos del piloto. Cada dato dice de dónde sale.
+﻿// Datos SOLO de los documentos del piloto. Cada dato dice de dónde sale.
 // Aeródromos: ARP, elevación, pistas (rumbo magnético QFU), variación y frecuencias de las cartas Jeppesen 10-9
 // que te dio la escuela (confirmar vigencia con AIP/NOTAM). Otros aeródromos: los agregas tú en «Planificar vuelo»
 // con las coordenadas de la AIP de CORPAC.
@@ -43,7 +43,8 @@ const CARTAS = {
 // Velocidades de planificación de tus notas (Distancias.txt)
 // gph: consumo de crucero de tus notas (C152 6.0 GPH; C172R 8.2 GPH, QRC crucero normal)
 // xw: viento cruzado máximo demostrado de tus notas del POH (C152 12 kt; C172R 15 kt, no es limitación)
-const AVIONES = { C152: { gs: 80, gph: 6.0, xw: 12 }, C172R: { gs: 90, gph: 8.2, xw: 15 } };
+// usable: combustible utilizable (gal) de tus notas del POH. rodaje: arranque, rodaje y despegue (gal), editable en el plan
+const AVIONES = { C152: { gs: 80, gph: 6.0, xw: 12, usable: 24.5, rodaje: 1.0 }, C172R: { gs: 90, gph: 8.2, xw: 15, usable: 53, rodaje: 1.4 } };
 
 // Rutas guardadas (tus navegaciones). Las que armes en «Planificar vuelo» se guardan en el aparato.
 const RUTAS = {
