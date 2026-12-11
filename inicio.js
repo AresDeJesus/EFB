@@ -114,7 +114,7 @@ function pintarInicio() {
       ${gph ? `<span>mín. <b>${combustible().req.toFixed(1)}</b> gal</span>` : ""}<span>llegada <b>${hLocal(llegada)}</b></span>
       ${ocaso ? `<span>sol se pone <b>${hLocal(ocaso)}</b></span>` : ""}</div>`;
   if (ocaso && llegada > ocaso - 30 * 60000) h += `<div class="aviso rojo">Llegas ${llegada > ocaso ? "después de" : "a menos de 30 min de"} la puesta del sol en ${esc(ids[ids.length - 1])} (${hLocal(ocaso)} local).</div>`;
-  if (S._altMal) h += `<div class="aviso rojo">La altitud ${S.alt} ft no cumple la tabla semicircular: revísala en Planificar vuelo.</div>`;
+  if (S._altMal) h += `<div class="aviso rojo">La altitud ${S.alt} ft tiene un aviso (tabla semicircular o terreno): revísala en Planificar vuelo.</div>`;
   if (cruzan.length) h += cruzan.map((s) => `<div class="aviso rojo">SIGMET ${esc(s.nombre)} cruza la ruta · hasta ${new Date(s.hasta * 1000).toISOString().slice(11, 16)}Z</div>`).join("");
   else if (cerca.length) h += `<div class="aviso">SIGMET a menos de 25 NM de la ruta: ${cerca.map((s) => esc(s.nombre)).join(", ")}</div>`;
   if (!cruzan.length && antes.length) h += `<div class="aviso info">SIGMET ${esc(antes[0].nombre)} cruza la ruta pero vence a las ${new Date(antes[0].hasta * 1000).toISOString().slice(11, 16)}Z, antes de tu salida. Revisa antes de salir si lo renovaron.</div>`;

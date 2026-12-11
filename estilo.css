@@ -297,10 +297,12 @@ html.ios-corto .ov_zoom{bottom:12px}
    En la captura del iPad, las barras fijas (arriba y abajo) salían borrosas y lo que se desliza (las páginas)
    nítido: Safari rasterizaba las barras a menor resolución. Cada barra va en su propia capa, como las páginas. */
 /* franja simple (v27): hacia · destino · ETA · fuente, en una sola fila */
-#franja.franja4{display:grid!important;grid-template-columns:1.3fr 1fr 1fr 1fr!important}
+#franja.franja4{display:grid!important;grid-template-columns:1.3fr 1fr 1fr .8fr 1fr!important}
 #franja.franja4 .cel{padding:6px 10px}
 #franja.franja4 .cel b{font-size:24px}
 #franja.franja4 #f_dist_i{display:block;margin:0;font-size:13px;opacity:.75}
+/* v34: GS en la franja; en el celular (angosto) letras algo más chicas para que entren las 5 celdas */
+@media (max-width:560px){#franja.franja4 .cel{padding:5px 6px}#franja.franja4 .cel b{font-size:19px}#franja.franja4 .cel small{font-size:9px}}
 #barra,#lado,#dr,#franja{transform:translateZ(0);-webkit-transform:translateZ(0);backface-visibility:hidden;-webkit-font-smoothing:antialiased}
 /* ===== v19: espacio extra arriba (ajustable en Más) para salir del desenfoque de iOS bajo la hora ===== */
 #barra{padding-top:calc(env(safe-area-inset-top) + 10px + var(--extra-top,0px));min-height:calc(env(safe-area-inset-top) + 54px + var(--extra-top,0px))}

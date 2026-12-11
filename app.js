@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 // =================== estado guardado ===================
 const S = Object.assign({
   avion: "C172R", ruta: Object.keys(RUTAS)[0], fecha: "", gs: 90, umbral: 20,
@@ -45,7 +45,7 @@ function tramos() {
   for (let i = 1; i < r.length; i++) {
     const d = dist(r[i - 1], r[i]); acc += d;
     const tc = rumbo(r[i - 1], r[i]), v = (varEn(r[i - 1]) + varEn(r[i])) / 2;
-    out.push({ de: r[i - 1], a: r[i], d, tc, var: v, mc: aMag(tc, v), acc });
+    out.push({ i: i - 1, de: r[i - 1], a: r[i], d, tc, var: v, mc: aMag(tc, v), acc });
   }
   return out;
 }
@@ -65,7 +65,8 @@ const mmss = (min) => isFinite(min) && min >= 0 ? `${Math.floor(min)}:${String(M
 // Google Maps), menos precisa y cada cierto tiempo. Se acepta hasta GPS_MAX_ACC y, entre lecturas,
 // se sigue avanzando desde la última con el rumbo y la velocidad medidos (máx. GPS_RECIENTE).
 const GPS_MAX_ACC = 3000, GPS_FRESCO = 15000, GPS_RECIENTE = 300000;
-let gps = null, gpsVolo = false, gpsPrev = null;
+let gps = null, gpsVolo = false, gpsPrev = null, gsHist = [];
+const GS_VENTANA = 45000;
 function recibirFix(f) {          // f: {lat, lon, acc (m), kt|null, trk|null, t, cel?}
   const p = gpsPrev;
   if (p && f.t - p.t >= 10000) {   // velocidad y rumbo medidos entre lecturas separadas ≥10 s (si no, salen exagerados)
@@ -76,6 +77,9 @@ function recibirFix(f) {          // f: {lat, lon, acc (m), kt|null, trk|null, t
   } else if (p) { if (f.kt == null) f.kt = gps && gps.kt; if (f.trk == null) f.trk = gps && gps.trk; }
   else gpsPrev = f;
   if (f.kt == null) f.kt = 0;
+  // GS promedio de los últimos 45 s: en un viraje o en el ascenso la GS cambia un rato y la ETA no debe saltar
+  gsHist.push({ t: f.t, kt: f.kt }); while (gsHist.length && f.t - gsHist[0].t > GS_VENTANA) gsHist.shift();
+  f.ktProm = gsHist.reduce((a, h) => a + h.kt, 0) / gsHist.length;
   gps = f;
   if (gps.kt > 50) gpsVolo = true;
 }
@@ -203,13 +207,21 @@ function estado() {
       const tipo = gps.cel ? (gps.acc > 50 ? "debil" : "gps") : ES_IPAD ? "red" : gps.acc > 50 ? "debil" : "gps";
       let f = tipo === "red" ? "WI-FI ±" + acc : (gps.cel ? "GPS CEL" : "GPS") + (tipo === "debil" ? " DÉBIL" : "") + " ±" + acc;
       if (edad > GPS_FRESCO) f += " · " + Math.round(edad / 1000) + " s";
-      return { pos, fuente: f, tipo, real: true, sig: t.a, dSig: dist(pos, t.a), tc, var: t.var, trk: pos.trk ?? tc, dDest: dist(pos, dst),
-               gs: mueve ? gps.kt : S.gs, activo: true, hdg: null, viento: vientoTramo(t, Date.now()) };
+      // ETA mixta: hasta el próximo punto con la GS medida (promedio 45 s); los tramos siguientes con la GS del plan
+      // y el viento pronosticado (otro rumbo → el viento le afecta distinto). En tierra / parado: todo con el plan.
+      const ms = Date.now(), dSig = dist(pos, t.a), resto = T[T.length - 1].acc - t.acc;
+      const gsMed = mueve ? (gps.ktProm > 30 ? gps.ktProm : gps.kt) : null;
+      const eteSig = gsMed ? dSig / gsMed * 60 : dSig / triangulo(t, ms).gs * 60;
+      // desvío lateral respecto del tramo activo (NM, + = a la derecha de la ruta)
+      const xtk = Math.asin(Math.max(-1, Math.min(1, Math.sin(dist(t.de, pos) / R_NM) * Math.sin(rad(rumbo(t.de, pos) - t.tc))))) * R_NM;
+      return { pos, fuente: f, tipo, real: true, sig: t.a, dSig, tc, var: t.var, trk: pos.trk ?? tc, dDest: dSig + resto,
+               gs: gsMed || triangulo(t, ms).gs, gsMedida: !!gsMed, activo: true, hdg: null, viento: vientoTramo(t, ms),
+               iTramo: t.i, xtk, eteSig, eteDest: eteSig + minutosHasta(t.acc, T[T.length - 1].acc, ms) };
     }
   }
   const s = Math.min(recorrido(), total), p = puntoEn(s), ms = Date.now(), tri = triangulo(p.tramo, ms);
   return { pos: p, fuente: gpsErr === "permiso" ? "SIN PERMISO GPS" : (S.t0 ? "ESTIMADA" : "EN TIERRA") + (gps ? "" : " · BUSCANDO GPS"), tipo: "estimada", gpsErr, real: false, sig: p.tramo.a, dSig: p.tramo.acc - s, tc: p.tramo.tc, var: p.tramo.var,
-           trk: p.tramo.tc, hdg: tri.hdg, viento: tri.w, dDest: total - s, gs: tri.gs, activo: !!S.t0,
+           trk: p.tramo.tc, hdg: tri.hdg, viento: tri.w, dDest: total - s, gs: tri.gs, activo: !!S.t0, iTramo: p.tramo.i, xtk: 0,
            eteSig: minutosHasta(s, p.tramo.acc, ms), eteDest: minutosHasta(s, total, ms) };
 }
 
@@ -545,12 +557,35 @@ function revisarAltitud() {
   }
   const atc = +(S.campos.atc_alt || 0);
   if (atc && atc !== alt) avisos.push({ nivel: "ambar", t: `ATC autorizó ${atc} ft y el plan dice ${alt} ft: vuela lo autorizado por ATC.` });
+  const cr = cerroMasAlto(5);
+  if (cr) {
+    const ft = Math.round(cr.c.ele * 3.28084), sobra = alt - ft, nom = cr.c.n || "Cerro sin nombre";
+    const txt = `Terreno: el cerro más alto a ≤5 NM de la ruta es ${nom}, ${ft.toLocaleString("es-PE")} ft, a ${cr.d.toFixed(1)} NM de la ruta (cerca de ${cr.t.de.id}→${cr.t.a.id}). `
+      + `A ${alt} ft pasas ${sobra >= 0 ? sobra.toLocaleString("es-PE") + " ft por encima" : Math.abs(sobra).toLocaleString("es-PE") + " ft POR DEBAJO"}. Dato de OpenStreetMap: confírmalo con tu carta.`;
+    // rojo: por debajo de un cerro cercano, o a <1000 ft de uno a ≤1 NM de la ruta; ámbar: <1000 ft más lejos
+    avisos.push({ nivel: sobra < 0 || (sobra < 1000 && cr.d <= 1) ? "rojo" : sobra < 1000 ? "ambar" : "terreno", t: txt });
+  }
   return avisos;
 }
+// cerro (OSM) más alto a ≤ maxNm de algún tramo de la ruta: { c, d (NM al tramo), t }
+function cerroMasAlto(maxNm) {
+  const C = window.MAPA && MAPA.cerros; if (!C || !C.length) return null;
+  const T = tramos(); let mejor = null;
+  for (const c of C) {                 // vienen del más alto al más bajo: el primero que cae cerca es el más alto
+    for (const t of T) {
+      const k = Math.cos(rad(t.de.lat)), x = (c.lon - t.de.lon) * 60 * k, y = (c.lat - t.de.lat) * 60;
+      const dx = (t.a.lon - t.de.lon) * 60 * k, dy = (t.a.lat - t.de.lat) * 60, L = dx * dx + dy * dy;
+      const f = L ? Math.max(0, Math.min(1, (x * dx + y * dy) / L)) : 0, d = Math.hypot(x - f * dx, y - f * dy);
+      if (d <= maxNm && (!mejor || d < mejor.d)) mejor = { c, d, t };
+    }
+    if (mejor) return mejor;
+  }
+  return null;
+}
 function pintarAltitud() {
-  const a = revisarAltitud();
-  $("alt_avisos").innerHTML = a.length ? a.map((x) => `<div class="aviso ${x.nivel === "rojo" ? "rojo" : x.nivel === "info" ? "info" : ""}">${esc(x.t)}</div>`).join("")
-    : `<div class="aviso info" style="border-color:var(--verde)">Altitud ${S.alt} ft correcta para los rumbos de la ruta (${S.reglas || "VFR"}).</div>`;
+  const a = revisarAltitud(), malos = a.filter((x) => x.nivel !== "terreno");
+  $("alt_avisos").innerHTML = (malos.length ? "" : `<div class="aviso info" style="border-color:var(--verde)">Altitud ${S.alt} ft correcta para los rumbos de la ruta (${S.reglas || "VFR"}).</div>`)
+    + a.map((x) => `<div class="aviso ${x.nivel === "rojo" ? "rojo" : x.nivel === "info" || x.nivel === "terreno" ? "info" : ""}">${esc(x.t)}</div>`).join("");
   // la ruta está dentro de «Más»: el aviso rojo de altitud se marca ahí
   const bm = document.querySelector('#lado button[data-s="mas"]'); if (bm) bm.classList.toggle("alerta", a.some((x) => x.nivel === "rojo"));
   S._altMal = a.some((x) => x.nivel === "rojo");
@@ -974,6 +1009,8 @@ function tick() {
   if ($("f_dist_i")) $("f_dist").textContent = e.dSig < 10 ? e.dSig.toFixed(1) : e.dSig.toFixed(0);
   $("f_eta").textContent = e.activo ? new Date(Date.now() + (e.eteDest ?? min(e.dDest)) * 60000 / S.sim).toTimeString().slice(0, 5) : "—";
   $("f_gs").textContent = Math.round(e.gs);
+  // GS medida por el GPS (promedio 45 s) o la del plan con el viento pronosticado
+  $("f_gs_t").textContent = e.gsMedida ? "GS GPS" : "GS plan";
   $("f_hdg").textContent = e.hdg == null ? "—" : String(Math.round(aMag(e.hdg, e.var || 0)) % 360).padStart(3, "0");
   $("f_viento").textContent = e.viento ? `${String(Math.round(e.viento.dir)).padStart(3, "0")}/${Math.round(e.viento.vel)}` : "—";
   const ft = $("f_fuente");
@@ -1007,7 +1044,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v33";
+const APP_VERSION = "v34";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.

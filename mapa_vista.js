@@ -51,12 +51,15 @@ const MapaVista = (() => {
                 txt: css("--lugar"), sub: css("--sub"), mag: css("--mag"), rojo: css("--rojo"), verde: css("--verde"),
                 ambar: css("--ambar"), noche: document.body.classList.contains("noche") };
     cx.fillStyle = C.mar; cx.fillRect(0, 0, W, H);
-    const reserva = e.activo ? (() => { const [ax, ay] = P(e.pos.lat, e.pos.lon); return [ax - 34, ay + 40, 190, 80]; })() : null;
-    if (M) dibujarBase(P, C, W, H, reserva);   // (incluye la sombra fuera de la franja, antes de los nombres)
+    // espacio que no se tapa con nombres: el avión (y, sin GPS bueno, el cartel que va debajo de él)
+    const reserva = e.activo ? (() => { const [ax, ay] = P(e.pos.lat, e.pos.lon);
+      return e.tipo === "gps" ? [ax - 30, ay + 30, 60, 60] : [ax - 34, ay + 40, 190, 80]; })() : null;
+    const lab = M ? dibujarBase(P, C, W, H, reserva) : null;   // (incluye la sombra fuera de la franja, antes de los nombres)
     const ban = $("m_banner");
     if (ban) ban.textContent = fuera ? `Estás fuera del mapa descargado (${M && M.zona || "Chiclayo – Trujillo"}) · a ${Math.round(distRuta(e.pos))} NM de la ruta` : "";
     if (typeof Meteo !== "undefined") Meteo.dibujar(cx, P, W);   // SIGMET vigentes
     dibujarRuta(P, C, e);
+    if (lab) dibujarCerros(P, C, W, H, reserva, lab.libre, lab.ocupado);
     dibujarAvion(P, C, e, rot);
     escala(C, W, H);
     // aviso de SIGMET encima de todo (nombres incluidos); la flecha de viento baja para no taparlo
@@ -217,22 +220,68 @@ const MapaVista = (() => {
       cx.lineWidth = i === 1 ? 4 : 3.5; cx.strokeStyle = C.noche ? "#000b" : "#fffc"; cx.strokeText(l.n, x + 8, y + f / 2 - 2);
       cx.fillText(l.n, x + 8, y + f / 2 - 2);
     }
-    if (M.cerros && nmPx < 0.25) for (const c of M.cerros) {
-      if (!c.ele) continue;
-      const [x, y] = P(c.lat, c.lon), ft = Math.round(c.ele * 3.28084);
-      const t = ft + " ft" + (c.n && nmPx < 0.1 ? " " + c.n : "");
-      cx.font = "700 11.5px -apple-system,Segoe UI";
-      const w = cx.measureText(t).width;
-      if (!libre(x + 6, y + 6, w, 13)) continue;
-      cx.fillStyle = C.ambar; cx.beginPath(); cx.moveTo(x, y - 6); cx.lineTo(x + 5, y + 3); cx.lineTo(x - 5, y + 3); cx.closePath(); cx.fill();
-      cx.fillStyle = C.sub; cx.fillText(t, x + 7, y + 4);
+    return { libre, ocupado };
+  }
+
+  // se dibujan DESPUÉS de la línea magenta, para que la ruta no tape la altitud de un cerro cercano
+  function dibujarCerros(P, C, W, H, reserva, libre, ocupado) {
+    // cerros (OSM, del más alto al más bajo): altitud en ft desde un zoom medio, nombre al acercar; en vuelo,
+    // los que están a ≤10 NM del avión llevan además la distancia. Los de ≥1000 ft se ven antes.
+    const cer2 = M.cerros;
+    if (cer2) {
+      const e = ultimo || estado(), av = e.activo ? e.pos : null;
+      // primero los 4 más cercanos al avión (≤10 NM): se ven siempre con su distancia; luego el resto por altura
+      const cercanos = av ? cer2.map((c) => [c, dist(av, c)]).filter(([, d]) => d <= 10).sort((a, b) => a[1] - b[1]).slice(0, 4).map(([c]) => c).sort((a, b) => b.ele - a.ele) : [];   // el más alto elige lugar primero
+      const masCerca = cercanos.reduce((m, c) => (!m || dist(av, c) < dist(av, m) ? c : m), null);
+      for (const c of cercanos.concat(cer2.filter((c) => !cercanos.includes(c)))) {
+        if (!c.ele) continue;
+        const ft = Math.round(c.ele * 3.28084), forzar = cercanos.includes(c), dAv = forzar ? dist(av, c) : 99;
+        if (!forzar && nmPx > (ft >= 1000 ? 0.4 : 0.22)) continue;
+        const [x, y] = P(c.lat, c.lon);
+        if (x < -10 || y < -10 || x > W + 10 || y > H + 10) continue;
+        const t1 = ft + " ft" + (forzar ? "  " + dAv.toFixed(1) + " NM" : ""), t2 = c.n && (nmPx < 0.2 || forzar) ? c.n : "";
+        cx.font = "800 12.5px -apple-system,Segoe UI"; const w1 = cx.measureText(t1).width;
+        cx.font = "600 11.5px -apple-system,Segoe UI";
+        const w = Math.max(w1, t2 ? cx.measureText(t2).width : 0), h = t2 ? 29 : 14;
+        // posición de la etiqueta: derecha, izquierda, arriba o abajo del triángulo (la primera libre)
+        const pos = [[x + 9, y + 4], [x - 9 - w, y + 4], [x - w / 2, y - 12 - (t2 ? 14 : 0)], [x - w / 2, y + 20]];
+        let p = null;
+        for (const [px, py] of pos) if (libre(px - 2, py + h - 10, w + 4, h + 2)) { p = [px, py]; break; }
+        if (!p && !forzar) continue;
+        if (!p && reserva && c === masCerca) {   // el más cercano al avión sin lugar libre: igual se escribe, fuera del avión
+          const [rx, ryb, rw, rh] = reserva;
+          p = pos.find(([px, py]) => px + w < rx || px > rx + rw || py + h - 10 < ryb - rh || py - 12 > ryb) || null;
+          if (p) ocupado.push([p[0] - 2, p[1] + h - 10, w + 4, h + 2]);
+        }
+        cx.fillStyle = C.ambar; cx.strokeStyle = C.noche ? "#000" : "#5a3b00"; cx.lineWidth = 1.2;
+        cx.beginPath(); cx.moveTo(x, y - 7); cx.lineTo(x + 6, y + 4); cx.lineTo(x - 6, y + 4); cx.closePath(); cx.fill(); cx.stroke();
+        if (!p) continue;                 // cercano pero sin lugar para el texto: queda el triángulo
+        cx.lineWidth = 3; cx.strokeStyle = C.noche ? "#000b" : "#fffc";
+        cx.font = "800 12.5px -apple-system,Segoe UI"; cx.fillStyle = C.txt;
+        cx.strokeText(t1, p[0], p[1]); cx.fillText(t1, p[0], p[1]);
+        if (t2) { cx.font = "600 11.5px -apple-system,Segoe UI"; cx.fillStyle = C.sub; cx.strokeText(t2, p[0], p[1] + 14); cx.fillText(t2, p[0], p[1] + 14); }
+      }
     }
   }
 
   function dibujarRuta(P, C, e) {
     const r = ruta();
-    cx.strokeStyle = C.mag; cx.lineWidth = 5; cx.lineCap = "round";
-    cx.beginPath(); r.forEach((p, i) => { const [x, y] = P(p.lat, p.lon); i ? cx.lineTo(x, y) : cx.moveTo(x, y); }); cx.stroke();
+    // la línea magenta es el PLAN (no se mueve). En vuelo: tramos ya volados tenues, el activo más grueso.
+    const ia = e.activo && e.iTramo != null ? e.iTramo : -1;
+    cx.lineCap = "round";
+    for (let i = 1; i < r.length; i++) {
+      const [x1, y1] = P(r[i - 1].lat, r[i - 1].lon), [x2, y2] = P(r[i].lat, r[i].lon);
+      cx.globalAlpha = ia >= 0 && i - 1 < ia ? 0.35 : 1;
+      cx.strokeStyle = C.mag; cx.lineWidth = i - 1 === ia ? 7 : 5;
+      cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke();
+    }
+    cx.globalAlpha = 1;
+    // con GPS y desviado de la ruta (p. ej. siguiendo la costa): línea punteada directo del avión al próximo punto
+    if (e.activo && e.real && e.sig && Math.abs(e.xtk || 0) >= 0.5) {
+      const [ax, ay] = P(e.pos.lat, e.pos.lon), [sx, sy] = P(e.sig.lat, e.sig.lon);
+      cx.setLineDash([10, 8]); cx.strokeStyle = C.mag; cx.lineWidth = 2.5;
+      cx.beginPath(); cx.moveTo(ax, ay); cx.lineTo(sx, sy); cx.stroke(); cx.setLineDash([]);
+    }
     // círculo de la carta automática
     const d = destino(), [dx, dy] = P(d.lat, d.lon);
     cx.setLineDash([8, 7]); cx.strokeStyle = C.rojo; cx.lineWidth = 2;
@@ -268,6 +317,18 @@ const MapaVista = (() => {
       const t = e.tipo === "red" ? "UBICACIÓN WI-FI (APROX.)" : e.tipo === "debil" ? "GPS DÉBIL"
         : e.gpsErr === "permiso" ? "SIN PERMISO DE UBICACIÓN (toca la franja de arriba)" : "POSICIÓN ESTIMADA";
       cx.font = "900 12px -apple-system,Segoe UI"; cx.lineWidth = 3.5; cx.strokeStyle = "#000c"; cx.strokeText(t, x + 30, y + 36); cx.fillStyle = C.ambar; cx.fillText(t, x + 30, y + 36);
+    }
+    if (e.real && Math.abs(e.xtk || 0) >= 0.5) {     // desvío de la ruta y rumbo directo al próximo punto
+      const lado = e.xtk > 0 ? "derecha" : "izquierda";
+      const dct = String(Math.round(aMag(e.tc, e.var || 0)) % 360).padStart(3, "0");
+      const l1 = `${Math.abs(e.xtk).toFixed(1)} NM a la ${lado} de la ruta`, l2 = `directo a ${e.sig.id}: ${dct}° mag.`;
+      // recuadro fijo abajo a la izquierda (junto al avión tapaba los cerros y los pueblos)
+      const H = cv.clientHeight;
+      cx.font = "900 14px -apple-system,Segoe UI"; const w = Math.max(cx.measureText(l1).width, cx.measureText(l2).width) + 24;
+      cx.fillStyle = "#111827e6"; cx.beginPath(); cx.roundRect ? cx.roundRect(12, H - 92, w, 50, 8) : cx.rect(12, H - 92, w, 50); cx.fill();
+      cx.fillStyle = C.mag; cx.fillRect(12, H - 92, 4, 50);
+      cx.fillStyle = "#ffd3ee"; cx.fillText(l1, 24, H - 71);
+      cx.font = "700 13px -apple-system,Segoe UI"; cx.fillStyle = "#e5e7eb"; cx.fillText(l2, 24, H - 52);
     }
   }
 
