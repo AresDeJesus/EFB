@@ -340,3 +340,14 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 input.previsto,textarea.previsto{color:var(--cian,#5ac8fa);font-style:italic}
 .chip.on.previsto{outline:2px dashed var(--cian,#5ac8fa);outline-offset:2px}
 #pl_pista .chip small{opacity:.7;font-weight:600;margin-left:3px}
+
+/* pasos de Planificar: 5 columnas iguales a todo el ancho, número arriba y nombre abajo (v29) */
+.pasos{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:visible!important;margin-left:0;margin-right:0}
+.pasos button{flex:none!important;flex-direction:column;gap:4px!important;padding:7px 2px!important;min-width:0;font-size:12.5px!important}
+.pasos button span{display:block!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* iPhone (Safari): los campos de fecha/hora no se encogen y empujaban la página hacia la derecha */
+input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;width:100%;display:block;box-sizing:border-box}
+input::-webkit-date-and-time-value{text-align:left}
+main,main>section{overflow-x:hidden;overflow-x:clip;max-width:100vw}
+.card,.fila,.fila3,.col2{min-width:0}.fila>*,.fila3>*,.col2>*{min-width:0}

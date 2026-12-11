@@ -45,15 +45,66 @@ const Meteo = (() => {
     }
     return min;
   }
-  const edad = () => M ? (Date.now() - Date.parse(M.bajado)) / 60000 : Infinity;     // min desde la última descarga
+  // min desde la última descarga (GitHub o, si es más nueva, la directa de met.no para METAR/TAF)
+  const edad = () => M ? (Date.now() - Math.max(Date.parse(M.bajado), M.directo ? Date.parse(M.directo) : 0)) / 60000 : Infinity;
+  const edadSigmet = () => M ? (Date.now() - Date.parse(M.bajado)) / 60000 : Infinity;
   const activos = () => M ? M.sigmet.filter((s) => s.hasta * 1000 > Date.now() && s.coords && s.coords.length >= 3) : [];
   const nombre = (s) => (PEL[s.peligro] || s.peligro) + (s.calif ? " " + (CAL[s.calif] || s.calif.toLowerCase()) : "");
+
+  // ---------- respaldo directo: met.no (instituto meteorológico de Noruega) sí deja leer METAR/TAF desde el navegador ----------
+  // Se usa solo si el METAR de GitHub tiene más de 70 min (GitHub a veces atrasa o salta su tarea programada).
+  function leerMetar(raw) {
+    const t = raw.replace(/\s+/g, " ").trim(), g = (re) => (t.match(re) || []);
+    const [, d, h, mi] = g(/ (\d{2})(\d{2})(\d{2})Z/); if (!d) return null;
+    const ahora = new Date(); let f = Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), +d, +h, +mi);
+    if (f > Date.now() + 3600000) f = Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth() - 1, +d, +h, +mi);   // del mes pasado
+    const v = g(/ (\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT/);
+    const cavok = / CAVOK/.test(t), vm = g(/ (\d{4}) /), vsm = g(/ (\d+)SM/);
+    const visib = cavok ? 10 : vm[1] ? (+vm[1] >= 9999 ? 10 : +vm[1] / 1609.34) : vsm[1] ? +vsm[1] : null;
+    const clouds = [...t.matchAll(/ (FEW|SCT|BKN|OVC|VV)(\d{3})/g)].map((c) => ({ cover: c[1] === "VV" ? "OVX" : c[1], base: +c[2] * 100 }));
+    const tq = g(/ (M?\d{2})\/(M?\d{2})? /), n = (s) => s == null ? null : s[0] === "M" ? -+s.slice(1) : +s;
+    const q = g(/ Q(\d{4})/), a = g(/ A(\d{4})/);
+    const techo = Math.min(...clouds.filter((c) => /BKN|OVC|OVX/.test(c.cover)).map((c) => c.base), 99999);
+    const cat = visib == null ? null : techo < 500 || visib < 1 ? "LIFR" : techo < 1000 || visib < 3 ? "IFR" : techo <= 3000 || visib <= 5 ? "MVFR" : "VFR";
+    return { raw: t, cat, obs: f / 1000, wdir: v[1] ? (v[1] === "VRB" ? "VRB" : +v[1]) : null, wspd: v[2] ? +v[2] : null, wgst: v[3] ? +v[3] : null,
+      visib, clouds, temp: n(tq[1]), dewp: n(tq[2]), altim: q[1] ? +q[1] : a[1] ? Math.round(+a[1] / 100 * 33.8639) : null, directo: true };
+  }
+  let ultimoDirecto = 0;
+  async function respaldoDirecto() {
+    if (!M || Date.now() - ultimoDirecto < 9 * 60000) return;
+    const ids = [...new Set(ruta().filter((p) => p.aerodromo).map((p) => p.id).concat(Object.keys(M.metar || {})))];
+    const viejos = ids.filter((i) => !M.metar[i] || Date.now() - M.metar[i].obs * 1000 > 70 * 60000);
+    if (!viejos.length) return;
+    ultimoDirecto = Date.now();
+    const base = "https://api.met.no/weatherapi/tafmetar/1.0/";
+    const ultimo = (txt, i) => txt.split("=").map((s) => s.replace(/\s+/g, " ").trim()).filter((s) => s.includes(i)).pop();
+    await Promise.all(viejos.map(async (i) => {
+      try {
+        const txt = await fetch(base + "metar.txt?icao=" + i).then((r) => r.ok ? r.text() : "");
+        const raw = ultimo(txt, i), m = raw && leerMetar(raw);
+        if (m && (!M.metar[i] || m.obs > M.metar[i].obs)) { M.metar[i] = m; M.directo = new Date().toISOString(); }
+        const tt = await fetch(base + "taf.txt?icao=" + i).then((r) => r.ok ? r.text() : "");
+        const traw = ultimo(tt, i);
+        if (traw && (!M.taf[i] || M.taf[i].raw !== traw)) M.taf[i] = { raw: traw, directo: true };
+      } catch (_) { /* sin respuesta: queda lo de GitHub */ }
+    }));
+    localStorage.setItem("efb_meteo", JSON.stringify(M));
+  }
 
   async function cargar() {
     try {
       const r = await fetch("meteo.json", { cache: "no-cache" });
-      if (r.ok) { const j = await r.json(); if (j && j.bajado) { M = j; localStorage.setItem("efb_meteo", JSON.stringify(j)); } }
+      if (r.ok) {
+        const j = await r.json();
+        if (j && j.bajado) {
+          // conservar lo que ya se bajó directo si es más nuevo que lo de GitHub
+          if (M && M.directo) for (const k of ["metar", "taf"]) for (const [i, v] of Object.entries(M[k] || {}))
+            if (v.directo && (!j[k][i] || (k === "metar" ? v.obs > j[k][i].obs : true))) { j[k][i] = v; j.directo = M.directo; }
+          M = j; localStorage.setItem("efb_meteo", JSON.stringify(j));
+        }
+      }
     } catch (_) { /* sin internet: queda la última copia */ }
+    try { await respaldoDirecto(); } catch (_) {}
     pintar();
     if (typeof MapaVista !== "undefined") MapaVista.redibujar();
     if (typeof pintarInicio === "function" && S.seccion === "mas") pintarInicio();
@@ -66,7 +117,10 @@ const Meteo = (() => {
     $("mt_awc").href = "https://aviationweather.gov/data/metar/?ids=" + encodeURIComponent((ids0.length ? ids0 : ["SPIM"]).join(",")) + "&hours=0&taf=1";
     est.innerHTML = (e > 180 ? `<div class="aviso rojo">CLIMA VIEJO: lo último es de ${hace(ms)}. No lo uses para decidir: mira el respaldo de abajo o el briefing de CORPAC.</div>`
       : e > 90 ? `<div class="aviso">Clima desactualizado (${hace(ms)}): ${navigator.onLine ? "la actualización automática se retrasó; usa el respaldo de abajo" : "sin internet"}.</div>` : "") +
-      `Datos de ${esc(M.fuente)} · ${hace(ms)} (${new Date(ms).toISOString().slice(11, 16)}Z)` +
+      (M.directo && Date.parse(M.directo) > ms
+        ? `METAR/TAF directo de met.no · ${hace(Date.parse(M.directo))} (GitHub se atrasó). SIGMET de ${esc(M.fuente)} · ${hace(ms)}` +
+          (edadSigmet() > 180 ? ` · <span class="vfrente">SIGMET viejos: revisa el briefing de CORPAC</span>` : "")
+        : `Datos de ${esc(M.fuente)} · ${hace(ms)} (${new Date(ms).toISOString().slice(11, 16)}Z)`) +
       (M.errores && M.errores.length ? ` · <span class="vfrente">${esc(M.errores.join(" · "))}</span>` : "");
     // SIGMET: primero los que tocan la ruta
     const act = activos().map((s) => Object.assign({ d: distRutaArea(s) }, s)).sort((a, b) => a.d - b.d);
@@ -97,19 +151,30 @@ const Meteo = (() => {
       cx.beginPath(); s.coords.forEach(([la, lo], i) => { const [x, y] = P(la, lo); i ? cx.lineTo(x, y) : cx.moveTo(x, y); }); cx.closePath();
       cx.fillStyle = `rgba(${col},0.16)`; cx.fill();
       cx.setLineDash([10, 6]); cx.strokeStyle = `rgba(${col},0.9)`; cx.lineWidth = 2; cx.stroke(); cx.setLineDash([]);
-      if (!cruza && distRutaArea(s) === 0) cruza = s;
     }
-    if (cruza) {                              // aviso arriba al centro
+  }
+  // aviso arriba a la izquierda, sin tapar los botones de zoom (columna derecha); devuelve el alto ocupado
+  function aviso(cx, W) {
+    const cruza = activos().find((s) => distRutaArea(s) === 0);
+    if (cruza) {
       const t = `⚠ SIGMET ${nombre(cruza)} cruza la ruta · hasta ${hz(cruza.hasta)}`;
-      cx.font = "800 14px -apple-system,Segoe UI"; const w = cx.measureText(t).width + 24, x = (W - w) / 2, y = 10;
-      cx.fillStyle = "#b3261ee6"; cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, w, 30, 8) : cx.rect(x, y, w, 30); cx.fill();
-      cx.fillStyle = "#fff"; cx.fillText(t, x + 12, y + 20);
+      cx.font = "800 14px -apple-system,Segoe UI";
+      const max = Math.min(460, W - 110), lineas = [];
+      for (const pal of t.split(" ")) {
+        const ult = lineas[lineas.length - 1];
+        if (ult != null && cx.measureText(ult + " " + pal).width <= max - 24) lineas[lineas.length - 1] = ult + " " + pal; else lineas.push(pal);
+      }
+      const w = Math.max(...lineas.map((l) => cx.measureText(l).width)) + 24, h = 12 + lineas.length * 19, x = 10, y = 10;
+      cx.fillStyle = "#b3261ee6"; cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, w, h, 8) : cx.rect(x, y, w, h); cx.fill();
+      cx.fillStyle = "#fff"; lineas.forEach((l, i) => cx.fillText(l, x + 12, y + 21 + i * 19));
+      return y + h;
     }
+    return 0;
   }
 
   cargar();
   setInterval(() => { if (navigator.onLine && !document.hidden) cargar(); }, 10 * 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && navigator.onLine) cargar(); });
   const sigmetRuta = () => activos().map((s) => Object.assign({ d: distRutaArea(s), nombre: nombre(s) }, s));
-  return { cargar, pintar, dibujar, datos: () => M, sigmetRuta, hace, edad };
+  return { cargar, pintar, dibujar, aviso, datos: () => M, sigmetRuta, hace, edad };
 })();

@@ -59,8 +59,10 @@ const MapaVista = (() => {
     dibujarRuta(P, C, e);
     dibujarAvion(P, C, e, rot);
     escala(C, W, H);
+    // aviso de SIGMET encima de todo (nombres incluidos); la flecha de viento baja para no taparlo
+    const hAviso = typeof Meteo !== "undefined" && Meteo.aviso ? Meteo.aviso(cx, W) : 0;
     if (e.viento && e.viento.vel) {        // flecha de viento (hacia dónde sopla), gira con el mapa
-      const cxp = 46, cyp = 70, a = rad(e.viento.dir + 180 - rot);
+      const cxp = 46, cyp = 70 + (hAviso ? hAviso + 6 : 0), a = rad(e.viento.dir + 180 - rot);
       cx.fillStyle = "#111827d9"; cx.beginPath(); cx.arc(cxp, cyp, 34, 0, 7); cx.fill();
       cx.save(); cx.translate(cxp, cyp); cx.rotate(a);
       cx.strokeStyle = "#7fd4ff"; cx.fillStyle = "#7fd4ff"; cx.lineWidth = 4;
@@ -71,7 +73,7 @@ const MapaVista = (() => {
       const t = `${String(Math.round(e.viento.dir)).padStart(3, "0")}°/${Math.round(e.viento.vel)} kt`;
       cx.strokeText(t, 12, cyp + 52); cx.fillStyle = "#7fd4ff"; cx.fillText(t, 12, cyp + 52);
     }
-    if (rumboArriba) { cx.fillStyle = C.txt; cx.font = "bold 13px -apple-system,Segoe UI"; cx.fillText("RUMBO ARRIBA " + String(Math.round(rot)).padStart(3, "0") + "°", 12, 22); }
+    if (rumboArriba) { cx.fillStyle = C.txt; cx.font = "bold 13px -apple-system,Segoe UI"; cx.fillText("RUMBO ARRIBA " + String(Math.round(rot)).padStart(3, "0") + "°", 12, hAviso ? hAviso + 16 : 22); }
   }
 
   // zona que cubre el mapa descargado: polígono [lat,lon] (franja costera M.corredor; en mapas viejos, una caja)
