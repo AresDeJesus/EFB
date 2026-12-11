@@ -116,7 +116,7 @@ function pintarInicio() {
   // clima viejo y NOTAM
   const em = typeof Meteo !== "undefined" ? Meteo.edad() : Infinity;
   const es = typeof Meteo !== "undefined" ? Meteo.edadSigmet() : Infinity;
-  if (es > 60 && es < Infinity && em <= 180) h += `<div class="aviso">SIGMET sin actualizar (${Meteo.hace(Date.now() - es * 60000)}): puede haber SIGMET nuevos que la app no ve. Revísalos en aviationweather o CORPAC.</div>`;
+  if (es > 60 && es < Infinity && em <= 180) h += `<div class="aviso">SIGMET sin actualizar (${Meteo.hace(Date.now() - es * 60000)}): puede haber SIGMET nuevos que la app no ve. Actualízalos en Planificar vuelo → 3 Clima, o revísalos en aviationweather o CORPAC.</div>`;
   if (em > 180) h += `<div class="aviso rojo">Clima viejo (${em === Infinity ? "sin datos" : Meteo.hace(Date.now() - em * 60000)}): no decidas con él. Revísalo en Planificar vuelo → respaldo.</div>`;
   // aquí solo lo crítico; lo pendiente está en «Antes de salir»
   if (typeof Notam !== "undefined" && !volando) {

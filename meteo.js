@@ -93,7 +93,8 @@ const Meteo = (() => {
 
   async function cargar() {
     try {
-      const r = await fetch("meteo.json", { cache: "no-cache" });
+      // ?t= cambia cada minuto: así la caché de GitHub Pages (10 min) no devuelve el archivo viejo
+      const r = await fetch("meteo.json?t=" + Math.floor(Date.now() / 60000), { cache: "no-cache" });
       if (r.ok) {
         const j = await r.json();
         if (j && j.bajado) {
@@ -126,7 +127,7 @@ const Meteo = (() => {
     const act = activos().map((s) => Object.assign({ d: distRutaArea(s) }, s)).sort((a, b) => a.d - b.d);
     const es = edadSigmet(), hs = new Date(ms).toISOString().slice(11, 16) + "Z";
     const sigViejo = es > 60 ? `<div class="aviso ${es > 120 ? "rojo" : ""}"><b>SIGMET sin actualizar desde ${hs} (${hace(ms)}).</b>
-      Puede haber SIGMET nuevos que la app no ve. Revísalos en aviationweather o en el briefing de CORPAC antes de salir.</div>` : "";
+      Puede haber SIGMET nuevos que la app no ve. Toca <b>↻ Actualizar clima ahora</b> (arriba) o revísalos en aviationweather o en el briefing de CORPAC antes de salir.</div>` : "";
     $("mt_sigmet").innerHTML = sigViejo + (act.length ? act.map((s) => `<div class="aviso ${s.d === 0 ? "rojo" : s.d < 25 ? "" : "info"}">
         <b>SIGMET ${esc(s.serie || "")} · ${esc(nombre(s))}</b> ${fl(s.base)}–${fl(s.tope)} · hasta ${hz(s.hasta)}
         · ${s.d === 0 ? "<b>CRUZA TU RUTA</b>" : `a ${Math.round(s.d)} NM de la ruta`}
@@ -176,6 +177,23 @@ const Meteo = (() => {
     }
     return 0;
   }
+
+  // «Actualizar clima ahora»: el piloto corre el robot en GitHub; la app revisa cada 20 s (5 min) hasta ver datos nuevos
+  let espera = null;
+  function esperarNuevo() {
+    const antes = M ? M.bajado : "", t0 = Date.now(), txt = $("mt_ahora_txt");
+    clearInterval(espera);
+    if (txt) txt.innerHTML = "Esperando los datos nuevos de GitHub… (se revisa solo cada 20 s)";
+    espera = setInterval(async () => {
+      await cargar();
+      const listo = M && M.bajado !== antes, fin = Date.now() - t0 > 5 * 60000;
+      if (!listo && !fin) return;
+      clearInterval(espera);
+      if (txt) txt.innerHTML = listo ? `<b style="color:var(--verde)">✓ Clima actualizado</b> (${hace(Date.parse(M.bajado))}).`
+        : "No llegaron datos nuevos en 5 min. ¿Tocaste <b>Run workflow</b> dos veces? Puedes intentarlo de nuevo.";
+    }, 20000);
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("#mt_ahora")) esperarNuevo(); });
 
   cargar();
   setInterval(() => { if (navigator.onLine && !document.hidden) cargar(); }, 10 * 60000);
