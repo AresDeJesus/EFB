@@ -265,7 +265,8 @@ const MapaVista = (() => {
     cx.lineTo(-3, 1); cx.lineTo(-16, 4); cx.lineTo(-16, 0); cx.lineTo(-3, -6); cx.closePath(); cx.fill(); cx.stroke();
     cx.restore();
     if (e.tipo !== "gps") {          // debajo del avión: de dónde sale la posición si no es GPS bueno
-      const t = e.tipo === "red" ? "UBICACIÓN WI-FI (APROX.)" : e.tipo === "debil" ? "GPS DÉBIL" : "POSICIÓN ESTIMADA";
+      const t = e.tipo === "red" ? "UBICACIÓN WI-FI (APROX.)" : e.tipo === "debil" ? "GPS DÉBIL"
+        : e.gpsErr === "permiso" ? "SIN PERMISO DE UBICACIÓN (toca la franja de arriba)" : "POSICIÓN ESTIMADA";
       cx.font = "900 12px -apple-system,Segoe UI"; cx.lineWidth = 3.5; cx.strokeStyle = "#000c"; cx.strokeText(t, x + 30, y + 36); cx.fillStyle = C.ambar; cx.fillText(t, x + 30, y + 36);
     }
   }

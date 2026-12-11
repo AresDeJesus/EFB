@@ -79,14 +79,31 @@ function recibirFix(f) {          // f: {lat, lon, acc (m), kt|null, trk|null, t
   gps = f;
   if (gps.kt > 50) gpsVolo = true;
 }
-if ("geolocation" in navigator) {
-  navigator.geolocation.watchPosition((p) => {
+// gpsErr: null | "permiso" (iOS/el navegador la negó) | "sin" (sin señal o se cortó). En iOS, si la lectura falla una vez
+// el seguimiento puede quedar muerto: se reinicia a los 5 s, al volver a la app y cada minuto si no llega nada.
+let gpsErr = null, gpsWatch = null, gpsReintento = null;
+function iniciarGps() {
+  if (!("geolocation" in navigator)) { gpsErr = "sin"; return; }
+  if (gpsWatch != null) navigator.geolocation.clearWatch(gpsWatch);
+  gpsWatch = navigator.geolocation.watchPosition((p) => {
+    gpsErr = null;
     const c = p.coords;
     if (c.accuracy > GPS_MAX_ACC || (window.celVivo && celVivo())) return;   // el GPS del celular (enlace.js) manda
     recibirFix({ lat: c.latitude, lon: c.longitude, acc: Math.round(c.accuracy), t: Date.now(),
                  kt: c.speed != null && c.speed >= 0 ? c.speed * 1.94384 : null,
                  trk: c.heading != null && !isNaN(c.heading) && c.speed > 0 ? c.heading : null });
-  }, () => {}, { enableHighAccuracy: true, maximumAge: 0 });
+  }, (e) => {
+    gpsErr = e.code === 1 ? "permiso" : "sin";
+    clearTimeout(gpsReintento); gpsReintento = setTimeout(iniciarGps, e.code === 1 ? 30000 : 5000);
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+}
+iniciarGps();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !gpsReciente()) iniciarGps(); });
+setInterval(() => { if (!document.hidden && !gpsReciente()) iniciarGps(); }, 60000);
+function ayudaGps() {
+  alert(gpsErr === "permiso"
+    ? "La app no tiene permiso de ubicación.\n\niPhone/iPad: Ajustes → Privacidad y seguridad → Localización → activada, y en «Sitios web de Safari» elige «Mientras se usa la app» con «Ubicación exacta» activada.\nLuego en Ajustes → Apps → Safari → Ubicación: «Preguntar» o «Permitir».\n\nCierra la app del todo y ábrela: acepta el permiso cuando lo pida."
+    : "Todavía no llega la ubicación. Sal a un lugar abierto o espera unos segundos; la app la vuelve a pedir sola.");
 }
 const gpsVivo = () => gps && Date.now() - gps.t < GPS_FRESCO;
 const gpsReciente = () => gps && Date.now() - gps.t < GPS_RECIENTE;
@@ -191,7 +208,7 @@ function estado() {
     }
   }
   const s = Math.min(recorrido(), total), p = puntoEn(s), ms = Date.now(), tri = triangulo(p.tramo, ms);
-  return { pos: p, fuente: S.t0 ? "ESTIMADA" : "EN TIERRA", tipo: "estimada", real: false, sig: p.tramo.a, dSig: p.tramo.acc - s, tc: p.tramo.tc, var: p.tramo.var,
+  return { pos: p, fuente: gpsErr === "permiso" ? "SIN PERMISO GPS" : (S.t0 ? "ESTIMADA" : "EN TIERRA") + (gps ? "" : " · BUSCANDO GPS"), tipo: "estimada", gpsErr, real: false, sig: p.tramo.a, dSig: p.tramo.acc - s, tc: p.tramo.tc, var: p.tramo.var,
            trk: p.tramo.tc, hdg: tri.hdg, viento: tri.w, dDest: total - s, gs: tri.gs, activo: !!S.t0,
            eteSig: minutosHasta(s, p.tramo.acc, ms), eteDest: minutosHasta(s, total, ms) };
 }
@@ -961,7 +978,8 @@ function tick() {
   $("f_viento").textContent = e.viento ? `${String(Math.round(e.viento.dir)).padStart(3, "0")}/${Math.round(e.viento.vel)}` : "—";
   const ft = $("f_fuente");
   ft.textContent = e.fuente + (S.sim > 1 ? " ×" + S.sim : "");
-  ft.style.background = e.tipo === "gps" ? "var(--verde)" : e.real || e.fuente === "ESTIMADA" ? "var(--ambar)" : "var(--sub)";
+  ft.style.background = e.tipo === "gps" ? "var(--verde)" : e.gpsErr === "permiso" ? "var(--rojo)" : e.real || e.fuente === "ESTIMADA" ? "var(--ambar)" : "var(--sub)";
+  if (!ft.dataset.ayuda) { ft.dataset.ayuda = 1; ft.style.cursor = "pointer"; ft.onclick = () => { if (estado().tipo === "estimada") ayudaGps(); }; }
   pintarDR(e);
 
   if (e.activo && S.fase === "vuelo" && !S.abierta && !S.aterrizado && e.dDest <= S.umbral) { S.abierta = true; guardar(); abrirCarta(true); avisar(); }
@@ -989,7 +1007,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v32";
+const APP_VERSION = "v33";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.
