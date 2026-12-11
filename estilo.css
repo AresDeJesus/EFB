@@ -70,6 +70,50 @@ body.en-sim #barra{display:none}
 .tabla td,.tabla th{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .tabla th{font-size:12px;color:var(--sub);text-transform:uppercase;background:var(--panel)}
 .tabla td:not(:first-child){font-variant-numeric:tabular-nums}
+/* inicio (modo tierra) */
+.ini_plan{border-left:5px solid var(--mag)}
+.ini_k{display:block;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--sub)}
+.ini_ruta{font-size:24px;font-weight:900;margin:4px 0 8px;line-height:1.2}
+.ini_datos{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;color:var(--sub);margin-bottom:8px}.ini_datos b{color:var(--txt);font-size:18px}
+.ini_btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.ini_btns .btn{flex:1 1 180px;margin:0}
+.ini_ads .card{margin-bottom:0}
+.ini_ad_t{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:17px;margin-bottom:6px}.ini_ad_t>small:first-child{font-size:11px;font-weight:800;color:var(--sub);letter-spacing:.06em}
+.ini_ad_t b{font-size:20px}.ini_ad_t small{color:var(--sub)}
+.ini_l{font-size:15px;margin:5px 0;line-height:1.4}.ini_l>span:first-child{color:var(--sub)}
+details.ajustes>summary{cursor:pointer;list-style:none;margin:18px 2px 8px}
+details.ajustes>summary::before{content:"▸ ";color:var(--sub)}details.ajustes[open]>summary::before{content:"▾ "}
+/* planificar */
+.pl_p{display:flex;align-items:center;gap:8px;padding:8px 10px;margin:6px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:17px}
+.pl_p small{color:var(--sub);font-size:13px;flex:1}
+.pl_n{font-size:10.5px;font-weight:900;color:var(--sub);min-width:58px;letter-spacing:.04em}
+.pl_acc{display:flex;gap:4px}.pl_acc button{width:40px;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:15px}
+.pl_acc button:disabled{opacity:.3}
+.pl_nuevo{margin:10px 0;padding:8px 10px;border:1px dashed var(--line);border-radius:10px}.pl_nuevo summary{cursor:pointer;font-weight:700;color:var(--cian)}
+#pl_mios .chip{display:inline-flex;align-items:center;gap:6px;margin:3px 4px 3px 0;padding:3px 8px;border-radius:8px;background:var(--panel);border:1px solid var(--line);font-size:13px}
+#pl_mios .chip button{border:0;background:none;color:var(--rojo);font-size:14px}
+/* el Simulador se usa en el iPad: en el celular no se muestra el botón */
+@media (max-width:700px),(max-height:500px){#lado button.sim{display:none}}
+.crudo.tachado{text-decoration:line-through;opacity:.55}
+#notam_card textarea{width:100%;margin:8px 0;font:13px/1.4 ui-monospace,Menlo,monospace}
+#nt_lista .aviso small{display:block;color:var(--sub);margin:2px 0}#nt_lista .aviso div{font-family:ui-monospace,Menlo,monospace;font-size:13px;white-space:pre-wrap}
+.notam_fuera{opacity:.6}
+/* clima y peligros */
+.crudo{white-space:pre-wrap;word-break:break-word;font:600 14px/1.35 ui-monospace,Menlo,Consolas,monospace;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0 0}
+.crudo.taf{font-weight:500;color:var(--sub)}
+.aero{margin:12px 0}.aero_t{display:flex;align-items:center;gap:8px;font-size:17px}.aero_t small{color:var(--sub);font-size:13px}
+.cat{font-size:12px;font-weight:900;color:#fff;border-radius:6px;padding:2px 7px}
+.cat.verde{background:#1f7a3d}.cat.azul{background:#1f5fa8}.cat.rojo{background:#b3261e}.cat.mag{background:#a3157a}
+#mt_sigmet details,#mt_aeros details{margin-top:6px}#mt_sigmet summary,#mt_aeros summary{cursor:pointer;color:var(--sub);font-size:14px}
+/* viento por altitud */
+.vcola{color:var(--verde);font-weight:700}.vfrente{color:var(--rojo);font-weight:700}.v0{color:var(--sub)}
+.asesor{margin-top:10px}.asesor td{vertical-align:middle}
+.asesor tr.elegida td,.perfil tr.elegida td{background:color-mix(in srgb,var(--mag) 14%,transparent)}
+.asesor tr.elegida td:first-child,.perfil tr.elegida td:first-child{box-shadow:inset 4px 0 0 var(--mag)}
+.asesor tr.invalida td{opacity:.55}
+.mejor{display:inline-block;font-size:11px;font-weight:800;color:#fff;background:var(--verde);border-radius:6px;padding:1px 6px;margin-left:4px}
+.btn.mini{padding:6px 12px;min-height:0;font-size:14px;margin:0;width:auto}
+.perfil{font-size:15px;text-align:center}.perfil td,.perfil th{text-align:center;padding:6px 6px;white-space:nowrap}
+.perfil td small{display:block;font-size:10.5px;font-weight:500;color:var(--sub)}
 .envoltura{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
 .aviso{border-radius:12px;padding:12px 14px;margin-bottom:12px;border-left:5px solid var(--ambar);background:color-mix(in srgb,var(--ambar) 12%,var(--card))}
 .aviso.rojo{border-color:var(--rojo);background:color-mix(in srgb,var(--rojo) 12%,var(--card))}

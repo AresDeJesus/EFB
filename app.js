@@ -23,13 +23,29 @@ function rumbo(a, b) {
   const x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(lo2 - lo1);
   return (deg(Math.atan2(y, x)) + 360) % 360;
 }
-const ruta = () => RUTAS[S.ruta].map((k) => Object.assign({ id: k }, PUNTOS[k]));
+// Puntos: los de tus cartas (datos.js) + los que agregas tú (S.misPuntos, con coordenadas de la AIP)
+const punto = (id) => PUNTOS[id] || (S.misPuntos || {})[id];
+function rutaIds() {
+  const p = (S.planIds || []).filter(punto);
+  if (p.length >= 2) return p;
+  return (RUTAS[S.ruta] || Object.values(RUTAS)[0]).filter(punto);
+}
+const ruta = () => rutaIds().map((k) => Object.assign({ id: k }, punto(k)));
 const destino = () => { const r = ruta(); return r[r.length - 1]; };
+// Variación magnética de tus cartas 10-9 (W negativa). Para un punto sin carta: la del aeródromo más cercano.
+function varEn(p) {
+  if (p.var != null) return p.var;
+  let v = 0, d = Infinity;
+  for (const q of Object.values(PUNTOS)) if (q.var != null) { const x = dist(p, q); if (x < d) { d = x; v = q.var; } }
+  return v;
+}
+const aMag = (verd, v) => (verd - v + 360) % 360;      // MC = TC + W (var W negativa)
 function tramos() {
   const r = ruta(), out = []; let acc = 0;
   for (let i = 1; i < r.length; i++) {
     const d = dist(r[i - 1], r[i]); acc += d;
-    out.push({ de: r[i - 1], a: r[i], d, tc: rumbo(r[i - 1], r[i]), acc });
+    const tc = rumbo(r[i - 1], r[i]), v = (varEn(r[i - 1]) + varEn(r[i])) / 2;
+    out.push({ de: r[i - 1], a: r[i], d, tc, var: v, mc: aMag(tc, v), acc });
   }
   return out;
 }
@@ -81,26 +97,47 @@ function avanzar(p, brg, nm) {    // punto a nm millas con rumbo brg
   return { lat: deg(la2), lon: deg(lo2) };
 }
 // =================== viento (Open-Meteo, descargado antes del vuelo) ===================
-const NIVELES = [{ k: "10m", nom: "superficie", max: 1500 }, { k: "925hPa", nom: "~2500 ft (925 hPa)", max: 3700 }, { k: "850hPa", nom: "~5000 ft (850 hPa)", max: 99999 }];
-const nivel = () => NIVELES.find((n) => (+S.alt || 0) <= n.max);
-function vientoEn(id, ms) {
-  const v = S.viento && S.viento.puntos[id]; if (!v) return null;
-  let i = -1, mejor = 3.5 * 3600000;          // hora más cercana (máx. ±3 h)
+// Niveles de presión hasta ~10 000 ft. Con la altura geopotencial de cada nivel se interpola a la altitud exacta.
+const HPA = [1000, 975, 950, 925, 900, 850, 800, 700, 600];
+const H_STD = { 1000: 360, 975: 1050, 950: 1770, 925: 2500, 900: 3240, 850: 4780, 800: 6400, 700: 9880, 600: 13800 };  // ft, atmósfera estándar
+const M_FT = 3.28084;
+function horaIdx(v, ms) {          // hora más cercana del pronóstico (máx. ±3,5 h)
+  let i = -1, mejor = 3.5 * 3600000;
   v.time.forEach((t, j) => { const d = Math.abs(Date.parse(t + ":00Z") - ms); if (d < mejor) { mejor = d; i = j; } });
-  if (i < 0) return null;
-  const n = nivel().k, d = v["wind_direction_" + n][i], k = v["wind_speed_" + n][i];
-  return d == null || k == null ? null : { dir: d, vel: k };
+  return i;
 }
-function vientoTramo(t, ms) {
+function vientoEn(id, ms, altFt = +S.alt || 0) {   // viento (y temperatura) interpolado a altFt sobre el nivel del mar
+  const v = S.viento && S.viento.puntos[id]; if (!v) return null;
+  const i = horaIdx(v, ms); if (i < 0) return null;
+  const elev = (v._elev || 0) * M_FT, capas = [];
+  const sumar = (h, dir, vel, tmp) => { if (dir != null && vel != null) capas.push({ h, x: vel * Math.sin(rad(dir)), y: vel * Math.cos(rad(dir)), t: tmp }); };
+  if (v.wind_speed_10m) sumar(elev + 33, v.wind_direction_10m[i], v.wind_speed_10m[i], v.temperature_2m ? v.temperature_2m[i] : null);
+  for (const p of HPA) {
+    const k = p + "hPa"; if (!v["wind_speed_" + k]) continue;
+    const gh = v["geopotential_height_" + k], h = gh && gh[i] != null ? gh[i] * M_FT : H_STD[p];
+    if (h < elev + 100) continue;                  // nivel bajo el terreno: valor extrapolado, no sirve
+    sumar(h, v["wind_direction_" + k][i], v["wind_speed_" + k][i], v["temperature_" + k] ? v["temperature_" + k][i] : null);
+  }
+  if (!capas.length) return null;
+  capas.sort((a, b) => a.h - b.h);
+  let a = capas[0], b = capas[capas.length - 1];
+  for (let j = 0; j < capas.length - 1; j++) if (altFt >= capas[j].h && altFt <= capas[j + 1].h) { a = capas[j]; b = capas[j + 1]; }
+  const f = b.h > a.h ? Math.max(0, Math.min(1, (altFt - a.h) / (b.h - a.h))) : 0;
+  const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
+  const t = a.t != null && b.t != null ? a.t + (b.t - a.t) * f : null;
+  return { dir: (deg(Math.atan2(x, y)) + 360) % 360, vel: Math.hypot(x, y), temp: t, fuera: altFt > capas[capas.length - 1].h + 500 };
+}
+const isaDev = (w, altFt) => w && w.temp != null ? Math.round(w.temp - (15 - 1.98 * altFt / 1000)) : null;
+function vientoTramo(t, ms, altFt) {
   if (S.vman && S.vman.on && S.vman.vel !== "") return { dir: +S.vman.dir || 0, vel: +S.vman.vel || 0, fuente: "manual" };
   if (!S.usarViento) return null;
-  const a = vientoEn(t.de.id, ms), b = vientoEn(t.a.id, ms); if (!a && !b) return null;
+  const a = vientoEn(t.de.id, ms, altFt), b = vientoEn(t.a.id, ms, altFt); if (!a && !b) return null;
   const vec = (w) => w ? [w.vel * Math.sin(rad(w.dir)), w.vel * Math.cos(rad(w.dir))] : null;
   const va = vec(a) || vec(b), vb = vec(b) || vec(a), x = (va[0] + vb[0]) / 2, y = (va[1] + vb[1]) / 2;
   return { dir: (deg(Math.atan2(x, y)) + 360) % 360, vel: Math.hypot(x, y), fuente: "Open-Meteo" };
 }
-function triangulo(t, ms) {      // TAS + viento → rumbo y GS del tramo (rumbo verdadero)
-  const w = vientoTramo(t, ms), tas = S.gs;
+function triangulo(t, ms, altFt) {      // TAS + viento → rumbo y GS del tramo (rumbo verdadero)
+  const w = vientoTramo(t, ms, altFt), tas = S.gs;
   if (!w || !w.vel) return { gs: tas, hdg: t.tc, wca: 0, w };
   const ang = rad(w.dir - t.tc), s = Math.max(-1, Math.min(1, w.vel * Math.sin(ang) / tas)), wca = deg(Math.asin(s));
   const gs = Math.max(20, tas * Math.cos(rad(wca)) - w.vel * Math.cos(ang));
@@ -145,12 +182,12 @@ function estado() {
       let f = gps.cel ? "GPS CEL" : "GPS";
       if (gps.acc > 150) f += " ±" + (gps.acc >= 1000 ? (gps.acc / 1000).toFixed(1) + "km" : gps.acc + "m");
       if (edad > GPS_FRESCO) f += " " + Math.round(edad / 1000) + "s";
-      return { pos, fuente: f, sig: t.a, dSig: dist(pos, t.a), tc, trk: pos.trk ?? tc, dDest: dist(pos, dst),
+      return { pos, fuente: f, sig: t.a, dSig: dist(pos, t.a), tc, var: t.var, trk: pos.trk ?? tc, dDest: dist(pos, dst),
                gs: mueve ? gps.kt : S.gs, activo: true, hdg: null, viento: vientoTramo(t, Date.now()) };
     }
   }
   const s = Math.min(recorrido(), total), p = puntoEn(s), ms = Date.now(), tri = triangulo(p.tramo, ms);
-  return { pos: p, fuente: S.t0 ? "ESTIMADA" : "EN TIERRA", sig: p.tramo.a, dSig: p.tramo.acc - s, tc: p.tramo.tc,
+  return { pos: p, fuente: S.t0 ? "ESTIMADA" : "EN TIERRA", sig: p.tramo.a, dSig: p.tramo.acc - s, tc: p.tramo.tc, var: p.tramo.var,
            trk: p.tramo.tc, hdg: tri.hdg, viento: tri.w, dDest: total - s, gs: tri.gs, activo: !!S.t0,
            eteSig: minutosHasta(s, p.tramo.acc, ms), eteDest: minutosHasta(s, total, ms) };
 }
@@ -217,7 +254,7 @@ function pintarMas() {
   ];
   const OCULTAS = ["cartas", "mas"];     // Cartas tiene su botón abajo; "mas" era un índice que repetía todo
   const todas = {};
-  todas.plan = tile("⇢", "Ruta, viento y altitud", "Plan del día, salida ATC y llegada esperada", "plan");
+  todas.plan = tile("⇢", "Planificar vuelo", "Ruta, viento, clima, salida ATC y llegada", "plan");
   pag("pre").forEach((p) => todas[p.id] = tile(ICON[p.id] || "•", p.corto || p.titulo, p.sub, "pre:" + p.id));
   pag("herr").filter((p) => !OCULTAS.includes(p.id)).forEach((p) => todas[p.id] = p.id === "inicio"
     ? tile("ℹ", "Portada y aviso", "Qué incluye este EFB", "herr:inicio")
@@ -230,6 +267,7 @@ function pintarMas() {
   }).join("");
   const sa = (() => { const t = document.createElement("div"); t.style.cssText = "position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top)"; document.body.appendChild(t); const v = parseFloat(getComputedStyle(t).paddingTop) || 0; t.remove(); return v; })();
   const diag = `${innerWidth}×${innerHeight} · hora ${sa}px · pantalla ${screen.width}×${screen.height} · ×${window.devicePixelRatio} · ${navigator.standalone ? "app" : "Safari"}${document.documentElement.classList.contains("ios-corto") ? " · corto" : ""}`;
+  if (typeof pintarInicio === "function") pintarInicio();
   $("mas_tiles").innerHTML = htmlGrupos + `<p class="nota" style="margin:14px 2px 0;text-align:right">EFB Vuelo · versión ${APP_VERSION}<br><small>${diag}</small></p>`;
   $("mas_tiles").querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => {
     const [sec, pid] = b.dataset.acc.split(":"); irA(sec, pid);
@@ -293,41 +331,154 @@ function relojes() {
 }
 
 // =================== plan: ruta ===================
-$("ruta").innerHTML = Object.keys(RUTAS).map((k) => `<option>${k}</option>`).join("");
-for (const k of ["ruta", "fecha", "gs", "umbral", "alt", "hsal", "reglas"]) {
-  $(k).onchange = () => {
-    S[k] = $(k).type === "number" ? +$(k).value : $(k).value;
-    if (k === "ruta") { S.carta = null; S.abierta = false; S.aterrizado = false; }
-    guardar(); pintarPlan();
-  };
+for (const k of ["fecha", "gs", "umbral", "alt", "hsal", "reglas"]) {
+  $(k).onchange = () => { S[k] = $(k).type === "number" ? +$(k).value : $(k).value; guardar(); pintarPlan(); };
 }
+// ---------- planificar: armar la ruta con tus puntos ----------
+const todasRutas = () => Object.assign({}, RUTAS, S.misRutas || {});
+function nuevaRuta(ids) {          // cambiar de ruta reinicia lo de llegada
+  S.planIds = ids.slice(); S.carta = null; S.abierta = false; S.aterrizado = false; guardar(); pintarPlan(); tick();
+  if (typeof MapaVista !== "undefined") { if (!S.t0) MapaVista.encuadrar(); MapaVista.redibujar(); }
+}
+function coordTxt(txt, esLat) {     // "S06 47.2", "S0647.2", "-6.786", "06°47.2'S", "W079 49.7"
+  const t = String(txt || "").trim().toUpperCase().replace(",", ".");
+  if (!t) return NaN;
+  if (/^[+-]?\d+(\.\d+)?$/.test(t)) return +t;
+  const neg = /[SW]/.test(t), nums = t.replace(/[NSEW°'"]/g, " ").trim().split(/\s+/).map(Number);
+  let g, m = 0, s = 0;
+  if (nums.length === 1) { const n = String(t.replace(/[^0-9.]/g, "")), cg = esLat ? 2 : 3; g = +n.slice(0, cg); m = +n.slice(cg) || 0; }
+  else [g, m = 0, s = 0] = nums;
+  const v = g + m / 60 + s / 3600;
+  return isNaN(v) ? NaN : neg ? -v : v;
+}
+const fmtCoord = (v, esLat) => { const a = Math.abs(v), g = Math.floor(a), m = (a - g) * 60;
+  return (esLat ? (v < 0 ? "S" : "N") : (v < 0 ? "W" : "E")) + String(g).padStart(esLat ? 2 : 3, "0") + " " + m.toFixed(1).padStart(4, "0"); };
+function pintarPlanificador() {
+  const ids = rutaIds(), todos = Object.keys(PUNTOS).concat(Object.keys(S.misPuntos || {}).filter((k) => !PUNTOS[k]));
+  $("pl_avion").innerHTML = Object.keys(AVIONES).map((k) => `<option ${k === S.avion ? "selected" : ""}>${k}</option>`).join("");
+  $("ruta").innerHTML = `<option value="">— Cargar una ruta guardada —</option>` + Object.keys(todasRutas()).map((k) => `<option>${esc(k)}</option>`).join("");
+  $("pl_puntos").innerHTML = ids.map((id, i) => { const p = punto(id);
+    return `<div class="pl_p"><span class="pl_n">${i === 0 ? "SALIDA" : i === ids.length - 1 ? "LLEGADA" : i}</span>
+      <b>${esc(id)}</b> <small>${esc(p.nombre || "")}${p.aprox ? " (aprox.)" : ""}${PUNTOS[id] ? "" : " · tuyo"}</small>
+      <span class="pl_acc"><button data-sub="${i}" ${i ? "" : "disabled"}>▲</button><button data-baj="${i}" ${i < ids.length - 1 ? "" : "disabled"}>▼</button>
+      <button data-qui="${i}" ${ids.length > 2 ? "" : "disabled"}>✕</button></span></div>`; }).join("");
+  $("pl_agregar").innerHTML = `<option value="">+ Agregar punto…</option>` + todos.map((k) => `<option value="${esc(k)}">${esc(k)} · ${esc(punto(k).nombre || "")}</option>`).join("");
+  $("pl_mios").innerHTML = Object.keys(S.misPuntos || {}).length ? "Tus puntos: " + Object.entries(S.misPuntos).map(([k, p]) =>
+    `<span class="chip">${esc(k)} ${fmtCoord(p.lat, true)} ${fmtCoord(p.lon, false)} <button data-borrar="${esc(k)}">✕</button></span>`).join(" ") : "";
+  const mover = (i, d) => { const a = ids.slice(); [a[i], a[i + d]] = [a[i + d], a[i]]; nuevaRuta(a); };
+  $("pl_puntos").querySelectorAll("[data-sub]").forEach((b) => b.onclick = () => mover(+b.dataset.sub, -1));
+  $("pl_puntos").querySelectorAll("[data-baj]").forEach((b) => b.onclick = () => mover(+b.dataset.baj, 1));
+  $("pl_puntos").querySelectorAll("[data-qui]").forEach((b) => b.onclick = () => { const a = ids.slice(); a.splice(+b.dataset.qui, 1); nuevaRuta(a); });
+  $("pl_mios").querySelectorAll("[data-borrar]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.borrar; if (rutaIds().includes(k)) return alert(`${k} está en la ruta: quítalo primero.`);
+    if (!confirm(`¿Borrar tu punto ${k}?`)) return; delete S.misPuntos[k]; guardar(); pintarPlan(); });
+}
+$("pl_avion").onchange = () => { S.avion = $("pl_avion").value; S.gs = AVIONES[S.avion].gs; guardar(); pintarAvion(); pintarPlan(); if (window.reconstruirPaginas) reconstruirPaginas(); };
+$("ruta").onchange = () => { const r = todasRutas()[$("ruta").value]; if (r) { S.ruta = $("ruta").value; nuevaRuta(r); } };
+$("pl_agregar").onchange = () => {            // se agrega antes de la llegada
+  const k = $("pl_agregar").value; if (!k) return; const a = rutaIds().slice(); a.splice(a.length - 1, 0, k); nuevaRuta(a);
+};
+$("pl_invertir").onclick = () => nuevaRuta(rutaIds().slice().reverse());
+$("pl_guardar").onclick = () => {
+  const ids = rutaIds(), nom = prompt("Nombre de la ruta:", ids[0] + " → " + ids[ids.length - 1]); if (!nom) return;
+  if (RUTAS[nom]) return alert("Ese nombre ya lo usa una de las rutas fijas.");
+  S.misRutas = Object.assign(S.misRutas || {}, { [nom]: ids.slice() }); S.ruta = nom; guardar(); pintarPlan();
+};
+$("pl_nuevo_ok").onclick = () => {
+  const id = $("pl_id").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const lat = coordTxt($("pl_lat").value, true), lon = coordTxt($("pl_lon").value, false);
+  if (!id) return alert("Escribe un identificador (p. ej. SPEO o PUNTO1).");
+  if (PUNTOS[id]) return alert(id + " ya existe (sale de tus cartas).");
+  if (!(lat >= -20 && lat <= 2) || !(lon >= -84 && lon <= -68)) return alert("Revisa las coordenadas. Ejemplo: S09 09.0 y W078 31.4 (de la AIP).");
+  const elev = $("pl_elev").value.trim();
+  S.misPuntos = Object.assign(S.misPuntos || {}, { [id]: { nombre: $("pl_nom").value.trim() || id, lat, lon,
+    aerodromo: $("pl_ad").checked, elev: elev === "" ? undefined : +elev, fuente: "Agregado por ti (" + ($("pl_fuente").value.trim() || "AIP") + ")" } });
+  for (const k of ["pl_id", "pl_nom", "pl_lat", "pl_lon", "pl_elev", "pl_fuente"]) $(k).value = "";
+  guardar(); pintarPlan(); $("pl_nuevo").open = false;
+};
+$("pl_lat").onchange = () => { const v = coordTxt($("pl_lat").value, true); $("pl_lat_v").textContent = isNaN(v) ? "?" : fmtCoord(v, true); };
+$("pl_lon").onchange = () => { const v = coordTxt($("pl_lon").value, false); $("pl_lon_v").textContent = isNaN(v) ? "?" : fmtCoord(v, false); };
 function horaSalida() {
   const d = new Date(`${S.fecha}T${S.hsal || "09:00"}:00`);
   return isNaN(d) ? Date.now() : d.getTime();
 }
-async function bajarViento() {
-  const P = Object.entries(PUNTOS), b = $("b_viento");
-  b.textContent = "Descargando…"; b.disabled = true;
+let bajando = false;
+async function bajarViento(silencioso) {
+  if (bajando) return; bajando = true;
+  const P = [...new Set(Object.keys(PUNTOS).concat(rutaIds()))].map((k) => [k, punto(k)]), b = $("b_viento");
+  if (!silencioso) { b.textContent = "Descargando…"; b.disabled = true; }
   try {
+    const vars = ["wind_speed_10m", "wind_direction_10m", "temperature_2m"];
+    for (const p of HPA) for (const k of ["wind_speed_", "wind_direction_", "temperature_", "geopotential_height_"]) vars.push(k + p + "hPa");
     const u = "https://api.open-meteo.com/v1/forecast?latitude=" + P.map(([, p]) => p.lat.toFixed(4)).join(",") +
       "&longitude=" + P.map(([, p]) => p.lon.toFixed(4)).join(",") +
-      "&hourly=wind_speed_10m,wind_direction_10m,wind_speed_925hPa,wind_direction_925hPa,wind_speed_850hPa,wind_direction_850hPa" +
-      "&wind_speed_unit=kn&timezone=UTC&past_days=1&forecast_days=7";
+      "&hourly=" + vars.join(",") + "&wind_speed_unit=kn&timezone=UTC&past_days=1&forecast_days=7";
     const r = await fetch(u); if (!r.ok) throw new Error("HTTP " + r.status);
     let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    const usar = S.viento ? S.usarViento : true;
     S.viento = { bajado: Date.now(), puntos: {} };
-    P.forEach(([id], i) => { S.viento.puntos[id] = j[i].hourly; });
-    S.usarViento = true; guardar(); pintarPlan(); tick();
-  } catch (e) { alert("No se pudo descargar el viento (¿hay internet?): " + e.message); }
+    P.forEach(([id], i) => { S.viento.puntos[id] = Object.assign(j[i].hourly, { _elev: j[i].elevation || 0 }); });
+    S.usarViento = usar; guardar(); pintarPlan(); tick();
+  } catch (e) { if (!silencioso) alert("No se pudo descargar el viento (¿hay internet?): " + e.message); }
+  bajando = false;
   b.disabled = false; b.textContent = "Descargar / actualizar viento";
 }
+// con internet se actualiza sola cada hora (solo si ya lo descargaste alguna vez)
+setInterval(() => {
+  if (S.viento && navigator.onLine && !document.hidden && Date.now() - S.viento.bajado > 3600000) bajarViento(true);
+}, 5 * 60000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && S.viento && navigator.onLine && Date.now() - S.viento.bajado > 3600000) bajarViento(true);
+});
+const z3 = (x) => String(Math.round(x) % 360).padStart(3, "0");
+const edadTxt = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.floor(m / 60)} h ${m % 60} min` : `hace ${Math.floor(m / 1440)} d`; };
+function altsAsesor() {
+  const ifr = (S.reglas || "VFR") === "IFR", out = [];
+  for (let a = ifr ? 2000 : 1500; a <= 10500; a += 1000) out.push(a);
+  return out;
+}
+function asesorAltitud(ms) {        // como el "altitude advisor": tiempo y combustible a cada altitud
+  const T = tramos(), tas = S.gs, gph = (AVIONES[S.avion] || {}).gph || 0, reg = S.reglas || "VFR";
+  return altsAsesor().map((alt) => {
+    let min = 0, comp = 0, fuera = false;
+    for (const t of T) {
+      const r = triangulo(t, ms, alt); min += t.d / r.gs * 60; comp += (r.gs - tas) * t.d;
+      const w1 = vientoEn(t.de.id, ms, alt); if (w1 && w1.fuera) fuera = true;
+    }
+    const valida = T.every((t) => (reg === "VFR" && alt < 3500) || altitudesValidas(t.mc, reg).includes(alt));
+    const isa = isaDev(vientoEn(T[0].de.id, ms, alt), alt);
+    return { alt, min, comp: comp / T[T.length - 1].acc, gal: min / 60 * gph, valida, bajo: reg === "VFR" && alt < 3500, isa, fuera };
+  });
+}
 function pintarViento(ms) {
-  const n = nivel(), v = S.viento;
-  $("v_estado").innerHTML = v ? `Pronóstico Open-Meteo descargado ${new Date(v.bajado).toLocaleString().slice(0, 17)} · nivel <b>${n.nom}</b> · hora del plan ${new Date(ms).toTimeString().slice(0, 5)}`
+  const v = S.viento;
+  $("v_estado").innerHTML = v ? `Pronóstico Open-Meteo descargado <b>${edadTxt(v.bajado)}</b> (${new Date(v.bajado).toTimeString().slice(0, 5)})`
+    + ` · hora del plan ${new Date(ms).toTimeString().slice(0, 5)} · se actualiza sola cada hora con internet`
     : `Sin viento descargado: los tiempos usan la velocidad plan sin viento.`;
-  $("v_tabla").innerHTML = v ? "<tr><th>Punto</th><th>Superficie</th><th>~2500 ft</th><th>~5000 ft</th></tr>" + ruta().map((p) => {
-    const keep = S.alt; const f = (alt) => { S.alt = alt; const w = vientoEn(p.id, ms); S.alt = keep; return w ? `${String(Math.round(w.dir)).padStart(3, "0")}/${Math.round(w.vel)}` : "—"; };
-    return `<tr><td>${p.id}</td><td>${f(0)}</td><td>${f(2500)}</td><td>${f(5000)}</td></tr>`; }).join("") : "";
+  if (!v) { $("v_tabla").innerHTML = ""; $("v_asesor").innerHTML = ""; $("v_perfil").innerHTML = ""; return; }
+  // 1) asesor de altitud
+  const filas = asesorAltitud(ms), cand = filas.filter((f) => f.valida && !f.bajo && !f.fuera);
+  const mejor = (cand.length ? cand : filas).reduce((a, b) => b.min < a.min ? b : a);
+  const comp = (c) => Math.abs(c) < 1 ? `<span class="v0">calma</span>` : c > 0 ? `<span class="vcola">+${Math.round(c)} cola</span>` : `<span class="vfrente">−${Math.round(-c)} frente</span>`;
+  $("v_asesor").innerHTML = "<tr><th>Altitud</th><th>Viento (kt)</th><th>ISA</th><th>Tiempo</th><th>Comb.</th><th></th></tr>" +
+    filas.slice().reverse().map((f) => `<tr class="${f.alt === +S.alt ? "elegida" : ""} ${f.valida ? "" : "invalida"}">
+      <td><b>${f.alt.toLocaleString("es")}</b>${f === mejor ? ' <span class="mejor">mejor</span>' : ""}</td>
+      <td>${comp(f.comp)}</td><td>${f.isa == null ? "—" : (f.isa >= 0 ? "+" : "") + f.isa}</td>
+      <td>${mmss(f.min)}</td><td>${f.gal ? f.gal.toFixed(1) + " gal" : "—"}</td>
+      <td>${f.alt === +S.alt ? "✓" : f.valida ? `<button class="btn mini" data-alt="${f.alt}">Usar</button>` : f.bajo ? "ATC" : "no vale"}</td></tr>`).join("");
+  $("v_asesor").querySelectorAll("button[data-alt]").forEach((b) => b.onclick = () => { S.alt = +b.dataset.alt; guardar(); pintarPlan(); tick(); });
+  // 2) perfil: componente de viento en cada punto y altitud (como Windy)
+  const pts = ruta(), T = tramos(), altsP = [1500, 2500, 3500, 4500, 5500, 6500, 7500, 8500, 9500, 10500];
+  const tcEn = (i) => (T[Math.min(i, T.length - 1)] || T[0]).tc;
+  $("v_perfil").innerHTML = "<tr><th>ft</th>" + pts.map((p) => `<th>${p.id}</th>`).join("") + "</tr>" +
+    altsP.slice().reverse().map((alt) => `<tr class="${Math.abs(alt - S.alt) < 500 ? "elegida" : ""}"><td><b>${alt / 1000}k</b></td>` + pts.map((p, i) => {
+      const w = vientoEn(p.id, ms, alt); if (!w || w.fuera) return "<td>—</td>";
+      const c = -w.vel * Math.cos(rad(w.dir - tcEn(i)));           // + cola / − frente sobre el rumbo del tramo
+      const isa = isaDev(w, alt);
+      return `<td class="${c > 2 ? "vcola" : c < -2 ? "vfrente" : "v0"}"><span style="display:inline-block;transform:rotate(${Math.round(w.dir + 180)}deg)">↑</span>${Math.round(w.vel)}`
+        + `<small>${z3(w.dir)}°${isa != null ? " · ISA" + (isa >= 0 ? "+" : "") + isa : ""}</small></td>`;
+    }).join("") + "</tr>").join("");
+  $("v_tabla").innerHTML = "";
   $("v_usar").checked = !!S.usarViento; $("vm_on").checked = !!(S.vman && S.vman.on);
   $("vm_dir").value = S.vman ? S.vman.dir : ""; $("vm_vel").value = S.vman ? S.vman.vel : "";
 }
@@ -340,11 +491,18 @@ function altitudesValidas(tc, reglas) {
 function revisarAltitud() {
   const alt = +S.alt || 0, reg = S.reglas || "VFR", avisos = [];
   for (const t of tramos()) {
-    const ok = altitudesValidas(t.tc, reg), tcm = Math.round(t.tc), lado = t.tc < 180 ? "0°–179° (impares)" : "180°–359° (pares)";
-    const cerca = Math.min(Math.abs(t.tc - 180), t.tc, 360 - t.tc) < 10;
-    if (reg === "VFR" && alt < 3500) avisos.push({ nivel: "info", t: `${t.de.id}→${t.a.id} TC ${tcm}°: la tabla VFR empieza en 3500 ft; a ${alt} ft vuela la altitud que asigne ATC.` });
-    else if (!ok.includes(alt)) avisos.push({ nivel: "rojo", t: `ALTITUD ERRÓNEA ${t.de.id}→${t.a.id}: rumbo ${tcm}° (${lado}) → ${reg} ${ok.slice(0, 3).join(", ")} ft…` });
-    if (cerca) avisos.push({ nivel: "ambar", t: `${t.de.id}→${t.a.id}: rumbo ${tcm}° cerca del límite 0°/180°. La tabla se aplica con el rumbo magnético: verifica con la variación de tu carta.` });
+    // la tabla semicircular va con el rumbo MAGNÉTICO (variación de tus cartas 10-9)
+    const ok = altitudesValidas(t.mc, reg), mcm = Math.round(t.mc) % 360, lado = t.mc < 180 ? "0°–179° (impares)" : "180°–359° (pares)";
+    const cerca = Math.min(Math.abs(t.mc - 180), t.mc, 360 - t.mc) < 3;
+    if (reg === "VFR" && alt < 3500) avisos.push({ nivel: "info", t: `${t.de.id}→${t.a.id} MC ${mcm}°: la tabla VFR empieza en 3500 ft; a ${alt} ft vuela la altitud que asigne ATC.` });
+    else if (!ok.includes(alt)) avisos.push({ nivel: "rojo", t: `ALTITUD ERRÓNEA ${t.de.id}→${t.a.id}: rumbo magnético ${mcm}° (${lado}) → ${reg} ${ok.slice(0, 3).join(", ")} ft…` });
+    if (cerca) avisos.push({ nivel: "ambar", t: `${t.de.id}→${t.a.id}: rumbo magnético ${mcm}° a menos de 3° del límite 0°/180°: confirma con ATC qué altitud quiere.` });
+  }
+  // tramo que se sale de la franja costera del mapa (hacia los Andes): el mapa no tiene relieve
+  if (typeof MapaVista !== "undefined") for (const t of tramos()) {
+    const n = Math.ceil(t.d / 3); let fuera = 0;
+    for (let k = 1; k < n; k++) if (!MapaVista.dentroDelMapa({ lat: t.de.lat + (t.a.lat - t.de.lat) * k / n, lon: t.de.lon + (t.a.lon - t.de.lon) * k / n })) fuera++;
+    if (fuera * 3 > 5) avisos.push({ nivel: "rojo", t: `${t.de.id}→${t.a.id}: unas ${fuera * 3} NM del tramo pasan fuera de la franja costera, hacia la sierra (terreno alto, sin relieve en este mapa). Agrega puntos intermedios por la costa o revisa la altitud mínima en tu carta.` });
   }
   const atc = +(S.campos.atc_alt || 0);
   if (atc && atc !== alt) avisos.push({ nivel: "ambar", t: `ATC autorizó ${atc} ft y el plan dice ${alt} ft: vuela lo autorizado por ATC.` });
@@ -355,24 +513,30 @@ function pintarAltitud() {
   $("alt_avisos").innerHTML = a.length ? a.map((x) => `<div class="aviso ${x.nivel === "rojo" ? "rojo" : x.nivel === "info" ? "info" : ""}">${esc(x.t)}</div>`).join("")
     : `<div class="aviso info" style="border-color:var(--verde)">Altitud ${S.alt} ft correcta para los rumbos de la ruta (${S.reglas || "VFR"}).</div>`;
   // la ruta está dentro de «Más»: el aviso rojo de altitud se marca ahí
-  document.querySelector('#lado button[data-s="mas"]').classList.toggle("alerta", a.some((x) => x.nivel === "rojo"));
+  const bm = document.querySelector('#lado button[data-s="mas"]'); if (bm) bm.classList.toggle("alerta", a.some((x) => x.nivel === "rojo"));
   S._altMal = a.some((x) => x.nivel === "rojo");
 }
 function pintarPlan() {
-  for (const k of ["ruta", "fecha", "gs", "umbral", "alt", "hsal", "reglas"]) $(k).value = S[k];
+  for (const k of ["fecha", "gs", "umbral", "alt", "hsal", "reglas"]) $(k).value = S[k];
+  pintarPlanificador();
   const T = tramos();
-  const msSal = horaSalida(), tot = T[T.length - 1].acc, mTot = minutosHasta(0, tot, msSal), z = (x) => String(Math.round(x)).padStart(3, "0");
-  $("b_ruta").textContent = RUTAS[S.ruta].join(" → ") + `  ·  ${tot.toFixed(0)} NM  ·  ${mmss(mTot)}`;
-  $("tramos").innerHTML = "<tr><th>Tramo</th><th>TC</th><th>Viento</th><th>HDG</th><th>GS</th><th>NM</th><th>Tiempo</th></tr>" +
+  const msSal = horaSalida(), tot = T[T.length - 1].acc, mTot = minutosHasta(0, tot, msSal), z = (x) => String(Math.round(x) % 360).padStart(3, "0");
+  $("b_ruta").textContent = rutaIds().join(" → ") + `  ·  ${tot.toFixed(0)} NM  ·  ${mmss(mTot)}`;
+  const gph = (AVIONES[S.avion] || {}).gph;
+  $("tramos").innerHTML = "<tr><th>Tramo</th><th>MC</th><th>Viento</th><th>HDG (M)</th><th>GS</th><th>NM</th><th>Tiempo</th></tr>" +
     T.map((t) => { const r = triangulo(t, msSal);
-      return `<tr><td>${t.de.id} → ${t.a.id}</td><td>${z(t.tc)}°</td><td>${r.w ? z(r.w.dir) + "/" + Math.round(r.w.vel) : "—"}</td><td>${z(r.hdg)}°</td>
+      return `<tr><td>${t.de.id} → ${t.a.id}</td><td><b>${z(t.mc)}°</b><small style="display:block;color:var(--sub)">TC ${z(t.tc)}</small></td>
+        <td>${r.w ? z(r.w.dir) + "/" + Math.round(r.w.vel) : "—"}</td><td><b>${z(aMag(r.hdg, t.var))}°</b></td>
         <td><b>${Math.round(r.gs)}</b></td><td>${t.d.toFixed(0)}</td><td>${mmss(t.d / r.gs * 60)}</td></tr>`; }).join("") +
-    `<tr><th>Total</th><th></th><th></th><th></th><th></th><th>${tot.toFixed(0)}</th><th>${mmss(mTot)}</th></tr>`;
+    `<tr><th>Total</th><th></th><th></th><th></th><th></th><th>${tot.toFixed(0)}</th><th>${mmss(mTot)}${gph ? `<br>${(mTot / 60 * gph).toFixed(1)} gal` : ""}</th></tr>`;
   pintarViento(msSal);
   pintarAltitud();
   $("fuentes").innerHTML = ruta().map((p) => `<b>${p.id}</b> ${p.nombre}: ${p.fuente}`).join("<br>") +
-    `<br>Velocidad plan (TAS) de tus notas: C152 80 kt · C172 90 kt. GS y HDG con el viento del tramo; sin ascenso. TC/HDG = verdaderos (sin variación magnética).`;
+    `<br>Velocidad plan (TAS) de tus notas: C152 80 kt · C172 90 kt. GS y HDG con el viento del tramo; sin ascenso. ` +
+    `MC y HDG magnéticos con la variación de tus cartas 10-9 (${T.map((t) => `${t.de.id}→${t.a.id} ${Math.abs(t.var).toFixed(1).replace(".0", "")}°${t.var < 0 ? "W" : "E"}`).join(", ")}); TC = verdadero. Viento del pronóstico: dirección verdadera.`;
   pintarLlegada(); pintarDR();
+  if (typeof Notam !== "undefined") Notam.pintar();
+  if (typeof Meteo !== "undefined") Meteo.pintar();
 }
 
 // =================== formulario ATC (compartido con Briefing) ===================
@@ -450,7 +614,7 @@ function otraCarta(ap) {
 // v23: primero los aeródromos de la ruta de hoy; en cada uno, las guardadas (un toque abre) y luego las que faltan
 function pintarCartas() {
   if (!$("cartas_lista")) return;
-  let enRuta = []; try { enRuta = RUTAS[S.ruta].filter((k) => CARTAS[k]); } catch (_) {}
+  let enRuta = []; try { enRuta = rutaIds().filter((k) => CARTAS[k]); } catch (_) {}
   const otros = Object.keys(CARTAS).filter((k) => !enRuta.includes(k));
   const bloque = (ap) => {
     const l = CARTAS[ap], si = l.filter((c) => guardadas.has(c[0])), no = l.filter((c) => !guardadas.has(c[0]));
@@ -459,7 +623,7 @@ function pintarCartas() {
         <span class="tag" style="background:var(${ok ? "--verde" : "--sub"})">${ok ? "GUARDADA" : "FALTA"}</span>
         <span class="cacc">${ok ? `<button class="chip" onclick="elegir('${c[0]}')">Cambiar</button><button class="chip" onclick="quitar('${c[0]}')">Quitar</button>`
                               : `<button class="chip" onclick="elegir('${c[0]}')">Elegir foto</button>`}</span></div>`;
-    return `<div class="card cbloque"><h2>${ap} · ${esc(PUNTOS[ap]?.nombre || "")} <small>${si.length}/${l.length}</small></h2>
+    return `<div class="card cbloque"><h2>${ap} · ${esc(punto(ap)?.nombre || "")} <small>${si.length}/${l.length}</small></h2>
       ${si.map((c) => fila(c, true)).join("")}${no.map((c) => fila(c, false)).join("")}
       <button class="cotra" onclick="otraCarta('${ap}')">+ Otra carta de ${ap}</button></div>`;
   };
@@ -546,6 +710,8 @@ function ponerFase(f) {
     if (!S.t0) despegue(1); else if (S.aterrizado) { S.aterrizado = false; }
   } else {
     S.fase = "tierra";
+    const ult = (S.bitacora || [])[S.bitacora ? S.bitacora.length - 1 : 0];
+    if (S.t0 && ult && !ult.ater && ult.desp >= S.t0 - 60000) ult.ater = Date.now();
     if (S.t0) cartaTierra(false);      // ya volando → llegaste: 10-9 del destino
     else cartaSalida(false);           // todavía no sale → 10-9 del origen
   }
@@ -622,7 +788,9 @@ function cartaTierra(auto) {
 $("b_verllegada").onclick = () => abrirCarta(false);
 // En vuelo: abrir la carta de llegada antes del umbral → ya no se vuelve a abrir sola
 function cartaYa() { if (S.t0 && !S.abierta) { S.abierta = true; guardar(); } abrirCarta(false); }
-function terminar() { if (confirm("¿Terminar el vuelo?")) { S.t0 = null; S.sim = 1; S.abierta = false; S.aterrizado = false; S.salidaVista = false; S.tramoGps = 0; S.fase = "tierra"; guardar(); pintarFase(); tick(); } }
+function terminar() { if (confirm("¿Terminar el vuelo?")) {
+  const ult = (S.bitacora || [])[(S.bitacora || []).length - 1]; if (S.t0 && ult && !ult.ater && ult.desp >= S.t0 - 60000) ult.ater = Date.now();
+  S.t0 = null; S.sim = 1; S.abierta = false; S.aterrizado = false; S.salidaVista = false; S.tramoGps = 0; S.fase = "tierra"; guardar(); pintarFase(); tick(); } }
 
 // =================== barra inferior del mapa: solo lo que sirve en cada momento ===================
 let drClave = "";
@@ -658,6 +826,10 @@ function despegue(sim) {
   S.fase = "vuelo"; if (typeof pintarFase === "function") setTimeout(pintarFase, 0);
   S.t0 = Date.now(); S.s0 = 0; S.sim = sim; S.abierta = false; S.aterrizado = false; S.tramoGps = 0;
   if (!S.crono) S.crono = Date.now();
+  if (sim === 1) {                     // bitácora: hora de despegue (la de aterrizaje la pone EN TIERRA)
+    S.bitacora = (S.bitacora || []).slice(-49);
+    S.bitacora.push({ desp: Date.now(), ater: null, ruta: rutaIds().join("→"), avion: S.avion });
+  }
   guardar(); irA("mapa"); tick();
 }
 function sobre(i) { const T = tramos(); S.s0 = i === 0 ? 0 : T[i - 1].acc; S.t0 = Date.now(); S.tramoGps = Math.min(i, T.length - 1); guardar(); tick(); }
@@ -675,12 +847,12 @@ function tick() {
   const e = ultimo = estado(), min = (nm) => nm / e.gs * 60;
   $("f_sig").textContent = e.sig.id;
   $("f_dist").textContent = e.dSig.toFixed(1);
-  $("f_tc").textContent = String(Math.round(e.tc)).padStart(3, "0");
+  $("f_tc").textContent = String(Math.round(aMag(e.tc, e.var || 0)) % 360).padStart(3, "0");     // rumbo magnético
   $("f_ete").textContent = mmss(e.eteSig ?? min(e.dSig));
   $("f_dest").textContent = e.dDest.toFixed(0);
   $("f_eta").textContent = e.activo ? new Date(Date.now() + (e.eteDest ?? min(e.dDest)) * 60000 / S.sim).toTimeString().slice(0, 5) : "—";
   $("f_gs").textContent = Math.round(e.gs);
-  $("f_hdg").textContent = e.hdg == null ? "—" : String(Math.round(e.hdg)).padStart(3, "0");
+  $("f_hdg").textContent = e.hdg == null ? "—" : String(Math.round(aMag(e.hdg, e.var || 0)) % 360).padStart(3, "0");
   $("f_viento").textContent = e.viento ? `${String(Math.round(e.viento.dir)).padStart(3, "0")}/${Math.round(e.viento.vel)}` : "—";
   const ft = $("f_fuente");
   ft.textContent = e.fuente + (S.sim > 1 ? " ×" + S.sim : "");
@@ -694,21 +866,21 @@ function tick() {
 }
 
 // =================== controles de viento ===================
-$("b_viento").onclick = bajarViento;
+$("b_viento").onclick = () => bajarViento(false);
 $("v_usar").onchange = () => { S.usarViento = $("v_usar").checked; guardar(); pintarPlan(); tick(); };
 for (const k of ["vm_on", "vm_dir", "vm_vel"]) $(k).oninput = $(k).onchange = () => {
   S.vman = { on: $("vm_on").checked, dir: $("vm_dir").value, vel: $("vm_vel").value }; guardar(); pintarPlan(); tick(); };
 $("b_windy").onclick = () => { const d = destino(), o = ruta()[0]; window.open(`https://www.windy.com/?${((o.lat + d.lat) / 2).toFixed(2)},${((o.lon + d.lon) / 2).toFixed(2)},8`, "_blank"); };
 
 // =================== arranque ===================
-if (!S.fecha) S.fecha = new Date().toISOString().slice(0, 10);
+if (!S.fecha) { const d = new Date(); S.fecha = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }   // fecha local, no UTC
 aplicarTema(); pintarAvion(); pintarPlan(); enlazarCampos(document); pintarFase();
 setInterval(tick, 1000);
 async function mantenerPantalla() { try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (_) {} }
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v24";
+const APP_VERSION = "v25";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.
@@ -737,4 +909,5 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   let recargado = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (!recargado && !S.t0) { recargado = true; location.reload(); } });
 }
-window.addEventListener("load", () => { irA(S.seccion || "mapa"); tick(); });
+// al abrir: volando → el mapa; en tierra → Inicio
+window.addEventListener("load", () => { irA(S.t0 ? (S.seccion || "mapa") : "mas"); tick(); });

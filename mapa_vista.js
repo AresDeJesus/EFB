@@ -46,9 +46,10 @@ const MapaVista = (() => {
                 ambar: css("--ambar"), noche: document.body.classList.contains("noche") };
     cx.fillStyle = C.mar; cx.fillRect(0, 0, W, H);
     const reserva = e.activo ? (() => { const [ax, ay] = P(e.pos.lat, e.pos.lon); return [ax - 34, ay + 40, 190, 80]; })() : null;
-    if (M) { dibujarBase(P, C, W, H, reserva); sombrearFuera(P, W, H, C); }
+    if (M) dibujarBase(P, C, W, H, reserva);   // (incluye la sombra fuera de la franja, antes de los nombres)
     const ban = $("m_banner");
     if (ban) ban.textContent = fuera ? `Estás fuera del mapa descargado (${M && M.zona || "Chiclayo – Trujillo"}) · a ${Math.round(distRuta(e.pos))} NM de la ruta` : "";
+    if (typeof Meteo !== "undefined") Meteo.dibujar(cx, P, W);   // SIGMET vigentes
     dibujarRuta(P, C, e);
     dibujarAvion(P, C, e, rot);
     escala(C, W, H);
@@ -67,23 +68,88 @@ const MapaVista = (() => {
     if (rumboArriba) { cx.fillStyle = C.txt; cx.font = "bold 13px -apple-system,Segoe UI"; cx.fillText("RUMBO ARRIBA " + String(Math.round(rot)).padStart(3, "0") + "°", 12, 22); }
   }
 
-  // zona que cubre el mapa descargado
-  const caja = (() => {
-    if (!M) return null; let a = 90, b = -90, c = 180, d = -180;
+  // zona que cubre el mapa descargado: polígono [lat,lon] (franja costera M.corredor; en mapas viejos, una caja)
+  const zonaPoli = (() => {
+    if (!M) return null;
+    if (M.corredor && M.corredor.length > 2) return M.corredor.map(([lo, la]) => [la, lo]);
+    let a = 90, b = -90, c = 180, d = -180;
     for (const l of M.lugares || []) { a = Math.min(a, l.lat); b = Math.max(b, l.lat); c = Math.min(c, l.lon); d = Math.max(d, l.lon); }
-    return a < b ? { s: a, n: b, w: c - 0.7, e: d } : null;   // al oeste: mar (la costa sí está descargada)
+    return a < b ? [[b, c - 0.7], [b, d], [a, d], [a, c - 0.7]] : null;   // al oeste: mar (la costa sí está descargada)
   })();
-  const dentroDelMapa = (p) => !caja || (p.lat > caja.s - 0.05 && p.lat < caja.n + 0.05 && p.lon > caja.w - 0.05 && p.lon < caja.e + 0.05);
+  function enPoli(lat, lon) {
+    let dentro = false;
+    for (let i = 0, j = zonaPoli.length - 1; i < zonaPoli.length; j = i++) {
+      const [ai, oi] = zonaPoli[i], [aj, oj] = zonaPoli[j];
+      if ((ai > lat) !== (aj > lat) && lon < oi + (lat - ai) / (aj - ai) * (oj - oi)) dentro = !dentro;
+    }
+    return dentro;
+  }
+  // con ~3 NM de tolerancia en el borde
+  const dentroDelMapa = (p) => !zonaPoli || [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]].some(([a, o]) => enPoli(p.lat + a, p.lon + o));
   const distRuta = (p) => Math.min(...ruta().map((q) => dist(p, q)));
   function sombrearFuera(P, W, H, C) {
-    if (!caja) return;
-    const esq = [[caja.n, caja.w], [caja.n, caja.e], [caja.s, caja.e], [caja.s, caja.w]].map(([la, lo]) => P(la, lo));
+    if (!zonaPoli) return;
+    const esq = zonaPoli.map(([la, lo]) => P(la, lo));
     cx.beginPath(); cx.rect(0, 0, W, H);
     esq.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y))); cx.closePath();
     cx.fillStyle = C.noche ? "#05070acc" : "#8b939dcc"; cx.fill("evenodd");
     cx.setLineDash([10, 8]); cx.strokeStyle = C.noche ? "#ffffff55" : "#00000055"; cx.lineWidth = 2;
     cx.beginPath(); esq.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y))); cx.closePath(); cx.stroke(); cx.setLineDash([]);
   }
+
+  // ---------- cerca de la ruta planeada (se recalcula solo cuando cambia la ruta) ----------
+  const CORR_NM = 15;
+  let cercaClave = "", cerca = null;
+  function cercaniaRuta() {
+    const r = ruta() || [];
+    const clv = r.map((p) => p.lat.toFixed(3) + "," + p.lon.toFixed(3)).join(";");
+    if (cerca && clv === cercaClave) return cerca;
+    cercaClave = clv;
+    const lug = new Set(), vias = new Set();
+    if (M && r.length) {
+      const k = Math.cos(rad(r[0].lat));
+      const xy = (lat, lon) => [lon * 60 * k, lat * 60];           // NM locales
+      const pts = r.map((p) => xy(p.lat, p.lon)), segs = [];
+      for (let i = 0; i < pts.length; i++) segs.push([pts[i], pts[Math.min(i + 1, pts.length - 1)]]);
+      let a = 90, b = -90, c = 180, d = -180;
+      for (const p of r) { a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, p.lon); d = Math.max(d, p.lon); }
+      const mg = CORR_NM / 60 + 0.05; a -= mg; b += mg; c -= mg / k; d += mg / k;
+      const cercaDe = (lat, lon) => {
+        if (lat < a || lat > b || lon < c || lon > d) return false;
+        const [x, y] = xy(lat, lon);
+        for (const [[x1, y1], [x2, y2]] of segs) {
+          const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+          const t = L ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / L)) : 0;
+          if (Math.hypot(x - x1 - t * dx, y - y1 - t * dy) < CORR_NM) return true;
+        }
+        return false;
+      };
+      for (const l of M.lugares || []) if ((l.i || 1) > 1 && cercaDe(l.lat, l.lon)) lug.add(l);
+      for (const v of M.vias || []) if (v.c === "secondary") {
+        for (let i = 0; i < v.p.length; i += 3) if (cercaDe(v.p[i][1], v.p[i][0])) { vias.add(v); break; }
+      }
+    }
+    // orden de etiquetas: importancia, luego cerca de la ruta, luego población
+    const imp = (l) => l.i || ({ city: 1, town: 2, village: 3 }[l.t] || 4);
+    const orden = (M && M.lugares || []).slice().sort((x, y) => (imp(x) - imp(y)) || ((lug.has(y) ? 1 : 0) - (lug.has(x) ? 1 : 0)) || ((y.pob || 0) - (x.pob || 0)));
+    cerca = { lug, vias, orden, imp };
+    return cerca;
+  }
+
+  // caja [lonMin, latMin, lonMax, latMax] de cada elemento (una vez) para no dibujar lo que está fuera de pantalla
+  const cajas = new WeakMap();
+  function cajaDe(pts) {
+    let b = cajas.get(pts);
+    if (!b) { b = [180, 90, -180, -90]; for (const [lo, la] of pts) { if (lo < b[0]) b[0] = lo; if (la < b[1]) b[1] = la; if (lo > b[2]) b[2] = lo; if (la > b[3]) b[3] = la; } cajas.set(pts, b); }
+    return b;
+  }
+  function vistaGrados(W, H) {     // caja visible (con margen), sirve con el mapa girado
+    const ref = refActual || { lat: -7, lon: -79.5 };
+    // el avión puede no estar al centro (rumbo arriba): radio = diagonal entera
+    const rNm = Math.hypot(W, H) * nmPx, dla = rNm / 60, dlo = dla / Math.cos(rad(ref.lat));
+    return [ref.lon - dlo, ref.lat - dla, ref.lon + dlo, ref.lat + dla];
+  }
+  const seVe = (v, pts) => { const b = cajaDe(pts); return b[2] >= v[0] && b[0] <= v[2] && b[3] >= v[1] && b[1] <= v[3]; };
 
   function dibujarBase(P, C, W, H, reserva) {
     // tierra: se pinta todo de tierra y luego el mar al oeste de cada tramo de costa (tierra a la izquierda en OSM)
@@ -99,38 +165,49 @@ const MapaVista = (() => {
       cx.lineTo(ax, ay); cx.lineTo(bx, by); cx.closePath(); cx.fill();
     }
     cx.fillStyle = C.tierra;   // islas (anillos cerrados)
-    for (const c of M.costa) if (cerrada(c)) { linea(P, c); cx.closePath(); cx.fill(); }
-    if (M.urbano) { cx.fillStyle = C.urb; for (const u of M.urbano) { linea(P, u); cx.closePath(); cx.fill(); } }
-    if (M.agua) { cx.fillStyle = C.rio; for (const a of M.agua) { linea(P, a.p); cx.closePath(); cx.fill(); } }
+    const vista = vistaGrados(W, H);
+    for (const c of M.costa) if (cerrada(c) && seVe(vista, c)) { linea(P, c); cx.closePath(); cx.fill(); }
+    if (M.urbano) { cx.fillStyle = C.urb; for (const u of M.urbano) if (seVe(vista, u)) { linea(P, u); cx.closePath(); cx.fill(); } }
+    if (M.agua) { cx.fillStyle = C.rio; for (const a of M.agua) if (seVe(vista, a.p)) { linea(P, a.p); cx.closePath(); cx.fill(); } }
     cx.lineJoin = cx.lineCap = "round";
-    if (M.rios) { cx.strokeStyle = C.rio; cx.lineWidth = 1.6; for (const r of M.rios) { linea(P, r.p); cx.stroke(); } }
+    if (M.rios) { cx.strokeStyle = C.rio; cx.lineWidth = 1.6; for (const r of M.rios) if (seVe(vista, r.p)) { linea(P, r.p); cx.stroke(); } }
+    const cer = cercaniaRuta();
     const anchos = { motorway: 3.5, trunk: 3.2, primary: 2.2, secondary: 1.3 };
     if (M.vias) for (const v of M.vias) {
-      if (v.c === "secondary" && nmPx > 0.2) continue;
+      // secundarias: cerca de la ruta (≤15 NM) desde un zoom medio; en el resto solo muy de cerca
+      if (v.c === "secondary" && !(nmPx <= 0.08 || (nmPx <= 0.3 && cer.vias.has(v)))) continue;
+      if (!seVe(vista, v.p)) continue;
       cx.strokeStyle = C.via; cx.lineWidth = anchos[v.c] || 1; linea(P, v.p); cx.stroke();
     }
     cx.strokeStyle = C.noche ? "#4f7da3" : "#2f6c9c"; cx.lineWidth = 1.6;
-    for (const c of M.costa) { linea(P, c); cx.stroke(); }
-    // cerros
+    for (const c of M.costa) if (seVe(vista, c)) { linea(P, c); cx.stroke(); }
+    sombrearFuera(P, W, H, C);     // la sombra fuera de la franja va antes de los nombres, para no taparlos
+    // cajas ocupadas por etiquetas: [x, yAbajo, ancho, alto]; pad = margen mínimo entre etiquetas
     const ocupado = reserva ? [reserva] : [];
-    const libre = (x, y, w, h) => {
-      if (x < 0 || y < 0 || x + w > W || y - h > H) return false;
-      for (const o of ocupado) if (x < o[0] + o[2] && x + w > o[0] && y - h < o[1] && y > o[1] - o[3]) return false;
+    const libre = (x, y, w, h, pad = 0) => {
+      if (x < 0 || y - h < 0 || x + w > W || y > H) return false;
+      for (const o of ocupado) if (x - pad < o[0] + o[2] && x + w + pad > o[0] && y - h - pad < o[1] && y + pad > o[1] - o[3]) return false;
       ocupado.push([x, y, w, h]); return true;
     };
-    // etiquetas de lugares por prioridad
-    const tam = { city: 19, town: 15.5, village: 13, hamlet: 11.5 };
-    const minZoom = { city: 9, town: 0.5, village: 0.22, hamlet: 0.1 };
-    const lugares = (M.lugares || []).slice().sort((a, b) => (tam[b.t] - tam[a.t]) || ((b.pob || 0) - (a.pob || 0)));
-    for (const l of lugares) {
-      if (nmPx > minZoom[l.t]) continue;
-      const [x, y] = P(l.lat, l.lon), f = tam[l.t];
-      cx.font = `${l.t === "city" || l.t === "town" ? "800" : "600"} ${f}px -apple-system,Segoe UI,sans-serif`;
+    // etiquetas de lugares: lejos solo ciudades; al acercar, pueblos; cerca de la ruta aparecen antes
+    const tam = { 1: 20, 2: 15.5, 3: 13 };
+    const hasta = { 1: 9, 2: 0.2, 3: 0.05 };          // nmPx máximo para mostrar, fuera del corredor de la ruta
+    const hastaRuta = { 1: 9, 2: 0.42, 3: 0.15 };     // dentro de ~15 NM de la ruta
+    const pesos = { 1: "800", 2: "700", 3: "600" };
+    for (const p of ruta() || []) { const [x, y] = P(p.lat, p.lon); ocupado.push([x - 12, y + 12, 150, 34]); }   // nombres de la ruta (se dibujan encima)
+    for (const l of cer.orden) {
+      const i = Math.min(3, cer.imp(l));
+      if (nmPx > (cer.lug.has(l) ? hastaRuta : hasta)[i]) continue;
+      const [x, y] = P(l.lat, l.lon);
+      if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      const f = tam[i];
+      cx.font = `${pesos[i]} ${f}px -apple-system,Segoe UI,sans-serif`;
       const w = cx.measureText(l.n).width;
-      if (!libre(x + 6, y + f / 2, w + 4, f + 4)) continue;
-      cx.fillStyle = C.txt; cx.beginPath(); cx.arc(x, y, l.t === "city" ? 5 : 3.2, 0, 7); cx.fill();
-      cx.lineWidth = 3.5; cx.strokeStyle = C.noche ? "#000b" : "#fffc"; cx.strokeText(l.n, x + 7, y + f / 2 - 2);
-      cx.fillText(l.n, x + 7, y + f / 2 - 2);
+      // la caja incluye el punto y el texto; margen de 10 px (ciudades 14) para que nunca se encimen
+      if (!libre(x - 6, y + f / 2 + 2, w + 16, f + 6, i === 1 ? 14 : 10)) continue;
+      cx.fillStyle = C.txt; cx.beginPath(); cx.arc(x, y, i === 1 ? 5.5 : i === 2 ? 3.6 : 2.6, 0, 7); cx.fill();
+      cx.lineWidth = i === 1 ? 4 : 3.5; cx.strokeStyle = C.noche ? "#000b" : "#fffc"; cx.strokeText(l.n, x + 8, y + f / 2 - 2);
+      cx.fillText(l.n, x + 8, y + f / 2 - 2);
     }
     if (M.cerros && nmPx < 0.25) for (const c of M.cerros) {
       if (!c.ele) continue;
@@ -208,7 +285,7 @@ const MapaVista = (() => {
   const fin = (ev) => { toques.delete(ev.pointerId); if (toques.size < 2) dist0 = 0; };
   cv.addEventListener("pointerup", fin); cv.addEventListener("pointercancel", fin);
   cv.addEventListener("wheel", (ev) => { ev.preventDefault(); zoomA(nmPx * (ev.deltaY > 0 ? 1.15 : 0.87)); }, { passive: false });
-  function zoomA(n) { nmPx = Math.min(0.6, Math.max(0.012, n)); redibujar(); }
+  function zoomA(n) { nmPx = Math.min(2.5, Math.max(0.012, n)); redibujar(); }      // 2.5 NM/px: cabe toda la costa
   $("m_mas").onclick = () => zoomA(nmPx / 1.5);
   $("m_menos").onclick = () => zoomA(nmPx * 1.5);
   $("m_centrar").onclick = () => { seguir = true; centro = null; $("m_centrar").classList.add("on"); redibujar(); };
@@ -218,9 +295,12 @@ const MapaVista = (() => {
   // cualquier cambio de tamaño del mapa (girar el iPad, barras que cambian de alto) → redibujar a la resolución real
   if (window.ResizeObserver) new ResizeObserver(() => redibujar()).observe(cv);
   // sin vuelo activo: encuadrar la ruta entera
-  (function encuadrar() {
-    const r = ruta(); let d = 0; for (const p of r) d = Math.max(d, dist(r[0], p));
-    nmPx = Math.max(0.05, d * 1.25 / Math.max(300, Math.min(cv.clientWidth || 700, cv.clientHeight || 700)));
-  })();
-  return { redibujar };
+  // (se encuadra al abrir y cada vez que cambias la ruta en Planificar vuelo)
+  function encuadrar() {
+    const r = ruta(); let d = 0; for (const a of r) for (const b of r) d = Math.max(d, dist(a, b));
+    nmPx = Math.min(2.5, Math.max(0.05, d * 1.15 / Math.max(300, Math.min(cv.clientWidth || 700, cv.clientHeight || 700))));
+    seguir = true; centro = null; $("m_centrar").classList.add("on");
+  }
+  encuadrar();
+  return { redibujar, encuadrar, dentroDelMapa };
 })();

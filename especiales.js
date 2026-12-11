@@ -89,7 +89,7 @@
       <button class="btn" data-metar>Ver METAR y TAF de la ruta</button>
       <p class="nota">Abre el texto crudo (METAR + TAF, últimas 2 h) en el navegador. Necesita internet.</p></div>`,
     activar(el) {
-      if (!S.campos.ruta_wx) { S.campos.ruta_wx = RUTAS[S.ruta].filter((k) => PUNTOS[k].aerodromo).join(" "); guardar(); }
+      if (!S.campos.ruta_wx) { S.campos.ruta_wx = rutaIds().filter((k) => punto(k).aerodromo).join(" "); guardar(); }
       el.querySelector("[data-metar]").onclick = () => {
         const ids = String(S.campos.ruta_wx || "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").split(" ").filter((x) => x.length === 4);
         if (!ids.length) return alert("Escribe al menos un código OACI, por ejemplo SPHI SPRU");
