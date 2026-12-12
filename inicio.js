@@ -134,10 +134,13 @@ function pintarInicio() {
   h += `<div class="col2 ini_ads"><div class="card">${bloqueAero(ids[0], "SALIDA")}</div><div class="card">${bloqueAero(ids[ids.length - 1], "LLEGADA")}</div></div>`;
   // bitácora
   const B = (S.bitacora || []).slice(-5).reverse();
-  if (B.length) h += `<div class="card"><h2>Bitácora (este aparato)</h2><table class="tabla">` + "<tr><th>Fecha</th><th>Ruta</th><th>Avión</th><th>Despegue</th><th>Aterrizaje</th><th>Tiempo</th></tr>" +
-    B.map((b) => `<tr><td>${new Date(b.desp).toLocaleDateString("es")}</td><td>${esc(b.ruta)}</td><td>${esc(b.avion)}</td><td>${hLocal(b.desp)}</td>
-      <td>${b.ater ? hLocal(b.ater) : "—"}</td><td>${b.ater ? mmss((b.ater - b.desp) / 60000) : "—"}</td></tr>`).join("") +
-    `</table><p class="nota">Horas locales tomadas de los botones EN VUELO y EN TIERRA. Pásalas a tu bitácora oficial.</p></div>`;
+  // lista de dos líneas por vuelo (la tabla de 6 columnas se salía de la tarjeta en el celular)
+  const hmin = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
+  if (B.length) h += `<div class="card"><h2>Bitácora (este aparato)</h2><div class="bita">` +
+    B.map((b) => `<div class="bita_f"><div class="bita_l1"><b>${esc(b.ruta.replace(/→/g, " → "))}</b><span>${esc(b.avion)}</span></div>
+      <div class="bita_l2"><span>${new Date(b.desp - 5 * 3600000).toISOString().slice(0, 10).split("-").reverse().join("/")}</span>
+      <span>${hLocal(b.desp)} → ${b.ater ? hLocal(b.ater) : "en vuelo"}</span><b>${b.ater ? hmin(b.ater - b.desp) : "—"}</b></div></div>`).join("") +
+    `</div><p class="nota">Horas locales de los botones EN VUELO y EN TIERRA. Pásalas a tu bitácora oficial.</p></div>`;
   el.innerHTML = h;
   $("ini_plan").onclick = () => irA("plan", 1);
   el.querySelectorAll(".prep [data-acc]").forEach((b) => b.onclick = () => { const [s, p] = b.dataset.acc.split(":"); irA(s, p); });

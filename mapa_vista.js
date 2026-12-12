@@ -226,6 +226,7 @@ const MapaVista = (() => {
     for (const c of M.costa) if (cerrada(c) && seVe(vista, c)) { linea(P, c); cx.closePath(); cx.fill(); }
     // con la carta TPC encima no se dibujan las capas de OSM que repiten lo que ya trae la carta (ni nombres de pueblos)
     const conTPC = dibujarTPC(P, C, W, H) && (S.tpcOpac || 1) >= 0.6;
+    tpcEncima = conTPC;
     const cer = cercaniaRuta();
     if (!conTPC) {
     if (M.urbano) { cx.fillStyle = C.urb; for (const u of M.urbano) if (seVe(vista, u)) { linea(P, u); cx.closePath(); cx.fill(); } }
@@ -275,7 +276,9 @@ const MapaVista = (() => {
   }
 
   // se dibujan DESPUÉS de la línea magenta, para que la ruta no tape la altitud de un cerro cercano
+  let tpcEncima = false;   // la carta TPC ya trae las cotas de los cerros: con ella encima no se repiten
   function dibujarCerros(P, C, W, H, reserva, libre, ocupado) {
+    if (tpcEncima) return;
     // cerros (OSM, del más alto al más bajo): altitud en ft desde un zoom medio, nombre al acercar; en vuelo,
     // los que están a ≤10 NM del avión llevan además la distancia. Los de ≥1000 ft se ven antes.
     const cer2 = M.cerros;
