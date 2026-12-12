@@ -162,6 +162,52 @@ const MapaVista = (() => {
   }
   const seVe = (v, pts) => { const b = cajaDe(pts); return b[2] >= v[0] && b[0] <= v[2] && b[3] >= v[1] && b[1] <= v[3]; };
 
+  // ---------- carta TPC escaneada (tpc/indice.js + mosaicos WebP de 0,25° / 0,5° / 1°) ----------
+  const TPC = window.TPC || null;
+  const tpcHay = TPC ? Object.fromEntries(Object.entries(TPC.z).map(([z, l]) => [z, new Set(l.map(([i, j]) => i + "_" + j))])) : {};
+  const tpcImgs = new Map(); let tpcPend = false;
+  function tpcImg(z, i, j) {
+    const k = z + "/" + i + "_" + j; let im = tpcImgs.get(k);
+    if (!im) {
+      im = new Image();
+      im.onload = () => { if (!tpcPend) { tpcPend = true; requestAnimationFrame(() => { tpcPend = false; redibujar(); }); } };
+      im.src = "tpc/" + k + ".webp"; tpcImgs.set(k, im);
+      if (tpcImgs.size > 450) tpcImgs.delete(tpcImgs.keys().next().value);
+    }
+    return im.complete && im.naturalWidth ? im : null;
+  }
+  function ponerMosaico(P, im, lon0, lat1, t) {     // el mapa es afín en lat/lon (también girado): 3 esquinas bastan
+    const [ox, oy] = P(lat1, lon0), [ax, ay] = P(lat1, lon0 + t), [bx, by] = P(lat1 - t, lon0), n = im.naturalWidth;
+    cx.save(); cx.transform((ax - ox) / n, (ay - oy) / n, (bx - ox) / n, (by - oy) / n, ox, oy);
+    cx.drawImage(im, -0.3, -0.3, n + 0.6, n + 0.6); cx.restore();          // +0,6 px: sin rayitas entre mosaicos
+  }
+  const tpcActiva = () => !!(TPC && S.tpc);
+  function dibujarTPC(P, C, W, H) {
+    if (!tpcActiva()) return false;
+    const pxGrado = 60 / nmPx * (window.devicePixelRatio || 1);
+    let z = 0;
+    for (const zz of [2, 1, 0]) if (TPC.n / TPC.tam[zz] >= pxGrado * 0.7) { z = zz; break; }   // el más liviano que se ve nítido
+    const v = vistaGrados(W, H), t = TPC.tam[z], faltan = [];
+    cx.globalAlpha = S.tpcOpac || 1;
+    const lista = [];
+    for (let i = Math.floor(v[0] / t); i <= Math.floor(v[2] / t); i++)
+      for (let j = Math.floor(v[1] / t); j <= Math.floor(v[3] / t); j++)
+        if (tpcHay[z] && tpcHay[z].has(i + "_" + j)) { const im = tpcImg(z, i, j); im ? lista.push([im, i, j]) : faltan.push([i, j]); }
+    // mientras cargan, el nivel más grueso que ya esté (así no quedan huecos)
+    const hechos = new Set();
+    for (const [i, j] of faltan) for (let zp = z + 1; zp <= 2; zp++) {
+      const tp = TPC.tam[zp], ip = Math.floor(i * t / tp), jp = Math.floor(j * t / tp), k = zp + "/" + ip + "_" + jp;
+      if (!tpcHay[zp] || !tpcHay[zp].has(ip + "_" + jp)) continue;
+      const im = tpcImg(zp, ip, jp); if (!im) continue;
+      if (!hechos.has(k)) { hechos.add(k); ponerMosaico(P, im, ip * tp, (jp + 1) * tp, tp); }
+      break;
+    }
+    for (const [im, i, j] of lista) ponerMosaico(P, im, i * t, (j + 1) * t, t);
+    cx.globalAlpha = 1;
+    if (C.noche) { cx.fillStyle = "#00000070"; cx.fillRect(0, 0, W, H); }   // de noche, la carta más oscura
+    return true;
+  }
+
   function dibujarBase(P, C, W, H, reserva) {
     // tierra: se pinta todo de tierra y luego el mar al oeste de cada tramo de costa (tierra a la izquierda en OSM)
     cx.fillStyle = C.tierra; cx.fillRect(0, 0, W, H);
@@ -178,11 +224,14 @@ const MapaVista = (() => {
     cx.fillStyle = C.tierra;   // islas (anillos cerrados)
     const vista = vistaGrados(W, H);
     for (const c of M.costa) if (cerrada(c) && seVe(vista, c)) { linea(P, c); cx.closePath(); cx.fill(); }
+    // con la carta TPC encima no se dibujan las capas de OSM que repiten lo que ya trae la carta (ni nombres de pueblos)
+    const conTPC = dibujarTPC(P, C, W, H) && (S.tpcOpac || 1) >= 0.6;
+    const cer = cercaniaRuta();
+    if (!conTPC) {
     if (M.urbano) { cx.fillStyle = C.urb; for (const u of M.urbano) if (seVe(vista, u)) { linea(P, u); cx.closePath(); cx.fill(); } }
     if (M.agua) { cx.fillStyle = C.rio; for (const a of M.agua) if (seVe(vista, a.p)) { linea(P, a.p); cx.closePath(); cx.fill(); } }
     cx.lineJoin = cx.lineCap = "round";
     if (M.rios) { cx.strokeStyle = C.rio; cx.lineWidth = 1.6; for (const r of M.rios) if (seVe(vista, r.p)) { linea(P, r.p); cx.stroke(); } }
-    const cer = cercaniaRuta();
     const anchos = { motorway: 3.5, trunk: 3.2, primary: 2.2, secondary: 1.3 };
     if (M.vias) for (const v of M.vias) {
       // secundarias: cerca de la ruta (≤15 NM) desde un zoom medio; en el resto solo muy de cerca
@@ -192,6 +241,7 @@ const MapaVista = (() => {
     }
     cx.strokeStyle = C.noche ? "#4f7da3" : "#2f6c9c"; cx.lineWidth = 1.6;
     for (const c of M.costa) if (seVe(vista, c)) { linea(P, c); cx.stroke(); }
+    }
     sombrearFuera(P, W, H, C);     // la sombra fuera de la franja va antes de los nombres, para no taparlos
     // cajas ocupadas por etiquetas: [x, yAbajo, ancho, alto]; pad = margen mínimo entre etiquetas
     const ocupado = reserva ? [reserva] : [];
@@ -208,6 +258,7 @@ const MapaVista = (() => {
     for (const p of ruta() || []) { const [x, y] = P(p.lat, p.lon); ocupado.push([x - 12, y + 12, 150, 34]); }   // nombres de la ruta (se dibujan encima)
     for (const l of cer.orden) {
       const i = Math.min(3, cer.imp(l));
+      if (conTPC && i > 1) continue;                  // la carta ya trae sus nombres: solo ciudades
       if (nmPx > (cer.lug.has(l) ? hastaRuta : hasta)[i]) continue;
       const [x, y] = P(l.lat, l.lon);
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
@@ -362,6 +413,44 @@ const MapaVista = (() => {
   $("m_centrar").onclick = () => { seguir = true; autoZoom = true; centro = null; $("m_centrar").classList.add("on"); redibujar(); };
   $("m_orient").onclick = () => { S.orient = S.orient === "rumbo" ? "norte" : "rumbo"; guardar(); $("m_orient").textContent = S.orient === "rumbo" ? "TRK↑" : "N↑"; redibujar(); };
   $("m_orient").textContent = S.orient === "rumbo" ? "TRK↑" : "N↑";
+  // botón TPC: carta escaneada de fondo (1993, solo referencia de terreno)
+  function avisoTPC() {
+    $("m_tpc").classList.toggle("on", tpcActiva()); $("m_tpc").hidden = !TPC;
+    $("m_aviso").textContent = tpcActiva() ? "Carta TPC 1993 (DMA, dominio público) · NO vigente: solo terreno" : (M ? M.fuente : "Mapa base no cargado");
+  }
+  $("m_tpc").onclick = () => { S.tpc = !S.tpc; guardar(); avisoTPC(); redibujar(); };
+  avisoTPC();
+  // ajustes: transparencia y copia para usar sin internet
+  function pintarAjusteTPC() {
+    const caja = $("tpc_ajuste"); if (!caja) return;
+    caja.hidden = !TPC; if (!TPC) return;
+    caja.querySelectorAll("[data-op]").forEach((b) => b.classList.toggle("on", +b.dataset.op === (S.tpcOpac || 1)));
+  }
+  document.querySelectorAll("#tpc_ajuste [data-op]").forEach((b) => b.onclick = () => { S.tpcOpac = +b.dataset.op; guardar(); pintarAjusteTPC(); redibujar(); });
+  async function estadoCopiaTPC() {
+    const t = Object.values(TPC.z).reduce((a, l) => a + l.length, 0);
+    let n = 0; try { n = (await (await caches.open("efb-tpc")).keys()).length; } catch (_) {}
+    $("tpc_estado").textContent = n >= t ? `Guardada en este aparato (${t} partes): funciona sin internet.` : n ? `Guardada a medias (${n} de ${t}). Toca «Guardar» con internet.` : "Aún no guardada: sin internet solo se ven las partes que ya abriste.";
+    return { n, t };
+  }
+  if (TPC && $("tpc_guardar")) {
+    estadoCopiaTPC();
+    $("tpc_guardar").onclick = async () => {
+      const b = $("tpc_guardar"); b.disabled = true;
+      const urls = Object.entries(TPC.z).flatMap(([z, l]) => l.map(([i, j]) => `tpc/${z}/${i}_${j}.webp`));
+      const c = await caches.open("efb-tpc"); let hechos = 0, malos = 0;
+      for (let k = 0; k < urls.length; k += 8) {
+        await Promise.all(urls.slice(k, k + 8).map(async (u) => {
+          try { if (!(await c.match(u))) { const r = await fetch(u, { cache: "reload" }); if (r.ok) await c.put(u, r); else malos++; } } catch (_) { malos++; }
+          hechos++;
+        }));
+        $("tpc_estado").textContent = `Guardando… ${hechos} de ${urls.length}`;
+      }
+      b.disabled = false; await estadoCopiaTPC();
+      if (malos) $("tpc_estado").textContent += ` (${malos} no se pudieron bajar: vuelve a tocar «Guardar»)`;
+    };
+  }
+  pintarAjusteTPC();
   window.addEventListener("resize", () => redibujar());
   // cualquier cambio de tamaño del mapa (girar el iPad, barras que cambian de alto) → redibujar a la resolución real
   if (window.ResizeObserver) new ResizeObserver(() => redibujar()).observe(cv);

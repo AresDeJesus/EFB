@@ -49,7 +49,7 @@
           <div hidden><b id="f_tc"></b><b id="f_ete"></b><b id="f_hdg"></b><b id="f_viento"></b></div>
         </div>
         <div id="lienzo"><canvas id="mapa"></canvas>
-          <div class="mbtn arriba"><button id="m_mas">+</button><button id="m_menos">−</button><button id="m_orient">N↑</button></div>
+          <div class="mbtn arriba"><button id="m_mas">+</button><button id="m_menos">−</button><button id="m_orient">N↑</button><button id="m_tpc" title="Carta TPC de fondo" style="font-size:16px" hidden>TPC</button></div>
           <div class="mbtn abajo"><button id="m_centrar" class="on">◎ Seguir</button></div>
           <div id="m_aviso" class="m_aviso"></div><div id="m_banner" class="m_banner"></div>
         </div>
@@ -186,6 +186,13 @@
             <button class="btn gris" id="aj_bajar">▼ Bajar</button>
           </div>
         </div>
+        <div class="card" id="tpc_ajuste" hidden>
+          <h2>Carta TPC de fondo en el mapa</h2>
+          <p class="nota">Cartas TPC M-25D y N-25A (DMA de EE. UU., 1993, dominio público): relieve, costa, ríos y pueblos de Tumbes a Lima. Se activa con el botón «TPC» del mapa. <b>No están vigentes</b>: frecuencias, radioayudas y espacios aéreos pueden haber cambiado. Úsalas solo como referencia del terreno.</p>
+          <div class="fila3"><button class="btn gris" data-op="1">Opaca</button><button class="btn gris" data-op="0.75">75 %</button><button class="btn gris" data-op="0.5">50 %</button></div>
+          <button class="btn" id="tpc_guardar">Guardar para usar sin internet (5 MB)</button>
+          <p class="nota" id="tpc_estado"></p>
+        </div>
         <button class="btn gris" id="mas_actualizar">⟳ Buscar actualización</button>
         <div class="card">
           <h2>GPS del celular (opcional)</h2>
@@ -256,6 +263,7 @@
 <script src="meteo.js"></script>
 <script src="notam.js"></script>
 <script src="inicio.js"></script>
+<script src="tpc/indice.js"></script>
 <script src="mapa_vista.js"></script>
 <script src="enlace.js"></script>
 </body>
