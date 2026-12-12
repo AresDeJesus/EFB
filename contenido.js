@@ -3411,8 +3411,18 @@ window.CONTENIDO = {
       },
       {
        "tipo": "texto",
+       "titulo": "APROXIMACIÓN ESTABILIZADA · VFR (CIRCUITO)",
+       "html": "<ol><li><b>Downwind</b> a 1000 ft AGL.</li><li><b>Través de la cabecera:</b> flaps 10° · calefacción al carburador · luz de aterrizaje.</li><li><b>Base:</b> flaps 20°.</li><li><b>Final:</b> full flaps.</li><li><b>500 ft:</b> estabilizado. Si no, ida al aire.</li></ol>"
+      },
+      {
+       "tipo": "texto",
+       "titulo": "APROXIMACIÓN ESTABILIZADA · IFR",
+       "html": "<ol><li><b>En el FAF:</b> primer punto de flap y luces de aterrizaje.</li><li><b>Antes de 1000 ft:</b> segundo punto de flap y Vref de final.</li><li><b>1000 ft:</b> estabilizado: LOC y GS con un punto de desvío como máximo. Si no, frustrada.</li></ol><p>Vref = 1.3 × Vso (Vso: pérdida en configuración de aterrizaje, inicio del arco blanco).</p>"
+      },
+      {
+       "tipo": "texto",
        "titulo": "FÓRMULAS",
-       "html": "<ul><li>Altitud de presión = (29.92 − QNH inHg) × 1000 + elevación</li><li>Altitud densidad = AP + (OAT − ISA) × 120</li><li>Base de nubes = (T − Td) / 2 × 1000 <b>(VERIFICAR)</b></li><li>Régimen de descenso ≈ GS / 2 × 10 (C172 a 70 kt: 350 fpm)</li></ul>"
+       "html": "<ul><li>Altitud de presión = (29.92 − QNH inHg) × 1000 + elevación</li><li>Altitud densidad = AP + (OAT − ISA) × 120</li><li>Base de nubes = (T − Td) / 2 × 1000 <b>(VERIFICAR)</b></li><li>Régimen de descenso ≈ GS / 2 × 10 (C172 a 70 kt: 350 fpm)</li><li>Radio de giro (NM) ≈ 1 % de la GS. Ojo: a régimen estándar (3°/s) el radio real es GS ÷ 190 ≈ 0.5 % (100 kt: 0.53 NM); el 1 % corresponde a 25–30° de alabeo a velocidad de jet.</li><li>Anticipación (grados de radial) = radio de giro × 60 ÷ arco DME. Ej. 100 kt en arco de 10 DME: con 1 % salen 6°; con el radio de régimen estándar, unos 3°.</li></ul>"
       },
       {
        "tipo": "enlaces",
@@ -8444,8 +8454,18 @@ window.CONTENIDO = {
       },
       {
        "tipo": "texto",
+       "titulo": "APROXIMACIÓN ESTABILIZADA · VFR (CIRCUITO)",
+       "html": "<ol><li><b>Downwind</b> a 1000 ft AGL.</li><li><b>Través de la cabecera:</b> flaps 10° · calefacción al carburador (172N; el 172R es de inyección) · luz de aterrizaje.</li><li><b>Base:</b> flaps 20°.</li><li><b>Final:</b> full flaps.</li><li><b>500 ft:</b> estabilizado. Si no, ida al aire.</li></ol>"
+      },
+      {
+       "tipo": "texto",
+       "titulo": "APROXIMACIÓN ESTABILIZADA · IFR",
+       "html": "<ol><li><b>En el FAF:</b> primer punto de flap y luces de aterrizaje.</li><li><b>Antes de 1000 ft:</b> segundo punto de flap y Vref de final.</li><li><b>1000 ft:</b> estabilizado: LOC y GS con un punto de desvío como máximo. Si no, frustrada.</li></ol><p>Vref = 1.3 × Vso (Vso: pérdida en configuración de aterrizaje, inicio del arco blanco).</p>"
+      },
+      {
+       "tipo": "texto",
        "titulo": "FÓRMULAS",
-       "html": "<ul><li>Altitud de presión = (29.92 − QNH inHg) × 1000 + elevación</li><li>Altitud densidad = AP + (OAT − ISA) × 120</li><li>Base de nubes = (T − Td) / 2 × 1000</li><li>Régimen de descenso ≈ GS / 2 × 10 (C172 a 70 kt: 350 fpm)</li><li>Anticipación de radiales = (1 % GS × 60) / arco DME</li></ul>"
+       "html": "<ul><li>Altitud de presión = (29.92 − QNH inHg) × 1000 + elevación</li><li>Altitud densidad = AP + (OAT − ISA) × 120</li><li>Base de nubes = (T − Td) / 2 × 1000</li><li>Régimen de descenso ≈ GS / 2 × 10 (C172 a 70 kt: 350 fpm)</li><li>Radio de giro (NM) ≈ 1 % de la GS. Ojo: a régimen estándar (3°/s) el radio real es GS ÷ 190 ≈ 0.5 % (100 kt: 0.53 NM); el 1 % corresponde a 25–30° de alabeo a velocidad de jet.</li><li>Anticipación (grados de radial) = radio de giro × 60 ÷ arco DME. Ej. 100 kt en arco de 10 DME: con 1 % salen 6°; con el radio de régimen estándar, unos 3°.</li></ul>"
       },
       {
        "tipo": "enlaces",
