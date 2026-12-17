@@ -70,6 +70,31 @@ body.en-sim #barra{display:none}
 .tabla td,.tabla th{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .tabla th{font-size:12px;color:var(--sub);text-transform:uppercase;background:var(--panel)}
 .tabla td:not(:first-child){font-variant-numeric:tabular-nums}
+/* P&B: la casilla del dato nunca se encoge por debajo de lo que ocupa un número (en el celular quedaba de 32 px y cortaba las cifras) */
+#pyb_t td{vertical-align:middle}
+#pyb_t .pyb_dato{width:112px;min-width:96px}
+#pyb_t .pyb_dato input{width:100%;min-width:88px;font-size:19px;padding:7px 9px;text-align:right}
+@media (max-width:600px){
+  #pyb_t td,#pyb_t th{padding:8px 5px;font-size:14px}
+  #pyb_t th{font-size:10px}
+  #pyb_t td:first-child{max-width:78px}
+  #pyb_t .pyb_dato{width:84px;min-width:84px}
+  #pyb_t .pyb_dato input{min-width:78px;padding:7px 6px;font-size:18px}
+}
+/* plan de vuelo: ETA por punto */
+#tramos .eta_c b{color:var(--mag)}
+#tramos .nota_t{font-size:12px;color:var(--sub);border-bottom:0}
+/* estimados en vuelo (franja sobre los botones del mapa) */
+#estimados{display:flex;gap:6px;align-items:stretch;padding:6px 10px;background:var(--panel);border-top:1px solid var(--line);flex:none;overflow-x:auto}
+#estimados[hidden]{display:none}
+#estimados .est_t{align-self:center;font-size:11px;font-weight:800;color:var(--sub);letter-spacing:.06em;padding-right:4px}
+#estimados .est{flex:1 0 auto;min-width:84px;display:flex;flex-direction:column;padding:4px 10px;border-radius:8px;border-left:3px solid var(--line);font-variant-numeric:tabular-nums}
+#estimados .est small{font-size:12px;font-weight:800;color:var(--sub)}
+#estimados .est b{font-size:21px;line-height:1.1}
+#estimados .est i{font-style:normal;font-size:12px;color:var(--sub)}
+#estimados .est.sig{border-left-color:var(--mag);background:color-mix(in srgb,var(--mag) 10%,transparent)}
+#estimados .est.sig small{color:var(--mag)}
+#estimados .est.pas{opacity:.55}
 /* inicio (modo tierra) */
 .ini_plan{border-left:5px solid var(--mag)}
 .ini_k{display:block;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--sub)}

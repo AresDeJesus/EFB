@@ -413,7 +413,7 @@ function pintarPlanificador() {
       <b>${esc(id)}</b> <small>${esc(p.nombre || "")}${p.aprox ? " (aprox.)" : ""}${PUNTOS[id] ? "" : " · tuyo"}</small>
       <span class="pl_acc"><button data-sub="${i}" ${i ? "" : "disabled"}>▲</button><button data-baj="${i}" ${i < ids.length - 1 ? "" : "disabled"}>▼</button>
       <button data-qui="${i}" ${ids.length > 2 ? "" : "disabled"}>✕</button></span></div>`; }).join("");
-  $("pl_agregar").innerHTML = `<option value="">+ Punto</option>` + todos.map((k) => `<option value="${esc(k)}">${esc(k)} · ${esc(punto(k).nombre || "")}</option>`).join("");
+  $("pl_agregar").innerHTML = `<option value="">+ Punto</option>` + todos.map((k) => `<option value="${esc(k)}">${esc(k)} · ${esc(punto(k).nombre || "")}${punto(k).vfr ? " (punto visual)" : ""}</option>`).join("");
   $("pl_mios").innerHTML = Object.keys(S.misPuntos || {}).length ? "Tus puntos: " + Object.entries(S.misPuntos).map(([k, p]) =>
     `<span class="chip">${esc(k)} ${fmtCoord(p.lat, true)} ${fmtCoord(p.lon, false)} <button data-borrar="${esc(k)}">✕</button></span>`).join(" ") : "";
   const mover = (i, d) => { const a = ids.slice(); [a[i], a[i + d]] = [a[i + d], a[i]]; nuevaRuta(a); };
@@ -631,12 +631,17 @@ function pintarPlan() {
   const msSal = horaSalida(), tot = T[T.length - 1].acc, mTot = minutosHasta(0, tot, msSal), z = (x) => String(Math.round(x) % 360).padStart(3, "0");
   $("b_ruta").textContent = rutaIds().join(" → ") + `  ·  ${tot.toFixed(0)} NM  ·  ${hm(mTot, ":")} h`;
   const gph = (AVIONES[S.avion] || {}).gph;
-  $("tramos").innerHTML = "<tr><th>Tramo</th><th>MC</th><th>Viento</th><th>HDG (M)</th><th>GS</th><th>NM</th><th>Tiempo</th></tr>" +
-    T.map((t) => { const r = triangulo(t, msSal);
-      return `<tr><td>${t.de.id} → ${t.a.id}</td><td><b>${z(t.mc)}°</b><small style="display:block;color:var(--sub)">TC ${z(t.tc)}</small></td>
+  // plan de vuelo operacional: tiempo de cada tramo, acumulado y hora estimada (ETA) sobre cada punto desde la hora de salida
+  let acu = 0;
+  const hh = (ms) => new Date(ms).toTimeString().slice(0, 5);
+  $("tramos").innerHTML = "<tr><th>Tramo</th><th>MC</th><th>Viento</th><th>HDG (M)</th><th>GS</th><th>NM</th><th>Tiempo</th><th>Acum.</th><th>ETA</th></tr>" +
+    T.map((t) => { const r = triangulo(t, msSal), m = t.d / r.gs * 60; acu += m;
+      return `<tr><td>${t.de.id} → <b>${t.a.id}</b></td><td><b>${z(t.mc)}°</b><small style="display:block;color:var(--sub)">TC ${z(t.tc)}</small></td>
         <td>${r.w ? z(r.w.dir) + "/" + Math.round(r.w.vel) : "—"}</td><td><b>${z(aMag(r.hdg, t.var))}°</b></td>
-        <td><b>${Math.round(r.gs)}</b></td><td>${t.d.toFixed(0)}</td><td>${Math.round(t.d / r.gs * 60)} min</td></tr>`; }).join("") +
-    `<tr><th>Total</th><th></th><th></th><th></th><th></th><th>${tot.toFixed(0)}</th><th>${hm(mTot)}${gph ? `<br>${(mTot / 60 * gph).toFixed(1)} gal` : ""}</th></tr>`;
+        <td><b>${Math.round(r.gs)}</b></td><td>${t.d.toFixed(0)}</td><td>${Math.round(m)} min</td><td>${hm(acu, ":")}</td>
+        <td class="eta_c"><b>${hh(msSal + acu * 60000)}</b></td></tr>`; }).join("") +
+    `<tr><th>Total</th><th></th><th></th><th></th><th></th><th>${tot.toFixed(0)}</th><th>${hm(mTot)}${gph ? `<br>${(mTot / 60 * gph).toFixed(1)} gal` : ""}</th><th></th><th>${hh(msSal + mTot * 60000)}</th></tr>` +
+    `<tr><td colspan="9" class="nota_t">ETA = hora de salida del plan (${hh(msSal)}) + tiempo acumulado, sin ascenso ni rodaje. En vuelo, las ETA corregidas salen en la franja de estimados del mapa.</td></tr>`;
   pintarCombustible();
   pintarViento(msSal);
   pintarAltitud();
@@ -980,7 +985,7 @@ $("dr").onclick = (ev) => {
 };
 function despegue(sim) {
   S.fase = "vuelo"; if (typeof pintarFase === "function") setTimeout(pintarFase, 0);
-  S.t0 = Date.now(); S.s0 = 0; S.sim = sim; S.abierta = false; S.aterrizado = false; S.tramoGps = 0;
+  S.t0 = Date.now(); S.s0 = 0; S.sim = sim; S.abierta = false; S.aterrizado = false; S.tramoGps = 0; S.ata = {};
   if (!S.crono) S.crono = Date.now();
   if (sim === 1) {                     // bitácora: hora de despegue (la de aterrizaje la pone EN TIERRA)
     S.bitacora = (S.bitacora || []).slice(-49);
@@ -988,7 +993,29 @@ function despegue(sim) {
   }
   guardar(); irA("mapa"); tick();
 }
-function sobre(i) { const T = tramos(); S.s0 = i === 0 ? 0 : T[i - 1].acc; S.t0 = Date.now(); S.tramoGps = Math.min(i, T.length - 1); guardar(); tick(); }
+function sobre(i) { const T = tramos(); S.s0 = i === 0 ? 0 : T[i - 1].acc; S.t0 = Date.now(); S.tramoGps = Math.min(i, T.length - 1);
+  if (i > 0) { S.ata = S.ata || {}; S.ata[ruta()[i].id + "@" + i] = Date.now(); }
+  guardar(); tick(); }
+// ---------- estimados en vuelo: hora real de paso (ATA) por los puntos pasados y ETA corregida a los que faltan ----------
+let estClave = "";
+function pintarEstimados(e) {
+  const el = $("estimados"); if (!el) return;
+  if (!S.t0 || S.fase !== "vuelo") { if (estClave) { el.innerHTML = ""; el.hidden = true; estClave = ""; } return; }
+  const r = ruta(), T = tramos(), ms = Date.now(), it = Math.max(0, Math.min(e.iTramo ?? 0, T.length - 1)), hh = (x) => new Date(x).toTimeString().slice(0, 5);
+  S.ata = S.ata || {};
+  let nuevo = false;
+  for (let i = 1; i <= it; i++) { const k = r[i].id + "@" + i; if (!S.ata[k]) { S.ata[k] = ms; nuevo = true; } }
+  if (nuevo) guardar();
+  const celdas = [];
+  for (let i = 1; i < r.length; i++) {
+    const ata = S.ata[r[i].id + "@" + i];
+    if (i <= it) { celdas.push(`<div class="est pas"><small>${esc(r[i].id)}</small><b>${ata ? hh(ata) : "—"}</b><i>pasó</i></div>`); continue; }
+    const m = (e.eteSig || 0) + (i - 1 > it ? minutosHasta(T[it].acc, T[i - 1].acc, ms) : 0), eta = ms + m * 60000 / (S.sim || 1);
+    celdas.push(`<div class="est ${i === it + 1 ? "sig" : ""} ${i === r.length - 1 ? "dst" : ""}"><small>${esc(r[i].id)}</small><b>${hh(eta)}</b><i>en ${Math.max(0, Math.round(m / (S.sim || 1)))} min</i></div>`);
+  }
+  const h = `<span class="est_t">ETA</span>` + celdas.join("");
+  if (h !== estClave) { el.innerHTML = h; el.hidden = false; estClave = h; }
+}
 function ajGS(d) { if (S.t0) { S.s0 = recorrido(); S.t0 = Date.now(); } S.gs = Math.max(40, S.gs + d); guardar(); pintarPlan(); tick(); }
 
 function avisar() {
@@ -1018,6 +1045,7 @@ function tick() {
   ft.style.background = e.tipo === "gps" ? "var(--verde)" : e.gpsErr === "permiso" ? "var(--rojo)" : e.real || e.fuente === "ESTIMADA" ? "var(--ambar)" : "var(--sub)";
   if (!ft.dataset.ayuda) { ft.dataset.ayuda = 1; ft.style.cursor = "pointer"; ft.onclick = () => { if (estado().tipo === "estimada") ayudaGps(); }; }
   pintarDR(e);
+  pintarEstimados(e);
 
   if (e.activo && S.fase === "vuelo" && !S.abierta && !S.aterrizado && e.dDest <= S.umbral) { S.abierta = true; guardar(); abrirCarta(true); avisar(); }
   // la carta de tierra NO se abre sola: el piloto usa el botón EN TIERRA / EN VUELO
@@ -1044,7 +1072,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v37";
+const APP_VERSION = "v38";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.

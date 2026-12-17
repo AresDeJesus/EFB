@@ -360,17 +360,18 @@ const MapaVista = (() => {
     const nm5 = e.gs * 5 / 60, a = rad(e.trk - rot);
     cx.strokeStyle = e.tipo === "gps" ? C.verde : C.ambar; cx.lineWidth = 2.5; cx.setLineDash([4, 5]);
     cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + Math.sin(a) * nm5 / nmPx, y - Math.cos(a) * nm5 / nmPx); cx.stroke(); cx.setLineDash([]);
-    cx.save(); cx.translate(x, y); cx.rotate(a); cx.scale(1.6, 1.6);
-    cx.fillStyle = e.tipo === "gps" ? C.verde : C.ambar; cx.strokeStyle = "#fff"; cx.lineWidth = 1.6;
+    // flecha de navegación (pedido 2026-12-17: el avión grande tapaba el mapa). La punta es la posición + derrota.
+    cx.save(); cx.translate(x, y); cx.rotate(a);
+    cx.shadowColor = "#0008"; cx.shadowBlur = 4;
+    cx.fillStyle = e.tipo === "gps" ? C.verde : C.ambar; cx.strokeStyle = "#fff"; cx.lineWidth = 2; cx.lineJoin = "round";
     cx.beginPath();
-    cx.moveTo(0, -18); cx.lineTo(3, -6); cx.lineTo(16, 0); cx.lineTo(16, 4); cx.lineTo(3, 1); cx.lineTo(2, 11);
-    cx.lineTo(7, 15); cx.lineTo(7, 18); cx.lineTo(0, 16); cx.lineTo(-7, 18); cx.lineTo(-7, 15); cx.lineTo(-2, 11);
-    cx.lineTo(-3, 1); cx.lineTo(-16, 4); cx.lineTo(-16, 0); cx.lineTo(-3, -6); cx.closePath(); cx.fill(); cx.stroke();
+    cx.moveTo(0, -15); cx.lineTo(10, 11); cx.lineTo(0, 5); cx.lineTo(-10, 11); cx.closePath(); cx.fill();
+    cx.shadowBlur = 0; cx.stroke();
     cx.restore();
     if (e.tipo !== "gps") {          // debajo del avión: de dónde sale la posición si no es GPS bueno
       const t = e.tipo === "red" ? "UBICACIÓN WI-FI (APROX.)" : e.tipo === "debil" ? "GPS DÉBIL"
         : e.gpsErr === "permiso" ? "SIN PERMISO DE UBICACIÓN (toca la franja de arriba)" : "POSICIÓN ESTIMADA";
-      cx.font = "900 12px -apple-system,Segoe UI"; cx.lineWidth = 3.5; cx.strokeStyle = "#000c"; cx.strokeText(t, x + 30, y + 36); cx.fillStyle = C.ambar; cx.fillText(t, x + 30, y + 36);
+      cx.font = "900 12px -apple-system,Segoe UI"; cx.lineWidth = 3.5; cx.strokeStyle = "#000c"; cx.strokeText(t, x + 18, y + 26); cx.fillStyle = C.ambar; cx.fillText(t, x + 18, y + 26);
     }
     if (e.real && Math.abs(e.xtk || 0) >= 0.5) {     // desvío de la ruta y rumbo directo al próximo punto
       const lado = e.xtk > 0 ? "derecha" : "izquierda";

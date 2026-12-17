@@ -17,7 +17,7 @@
         <div class="envoltura" style="margin-top:12px"><table class="tabla" id="pyb_t">
           <tr><th>Concepto</th><th>Dato</th><th>Peso lb</th><th>Brazo in</th><th>Mom./1000</th></tr>
           <tr><td>Peso vacío</td><td></td><td data-o="ew_w"></td><td data-o="ew_a"></td><td data-o="ew_m"></td></tr>
-          ${filas.map(([k, l]) => `<tr><td>${l}</td><td style="width:120px"><input data-k="pyb_${S.avion}_${k}" inputmode="decimal" style="font-size:19px;padding:7px 9px"></td>
+          ${filas.map(([k, l]) => `<tr><td>${l}</td><td class="pyb_dato"><input data-k="pyb_${S.avion}_${k}" inputmode="decimal"></td>
             <td data-o="${k}_w"></td><td data-o="${k}_a"></td><td data-o="${k}_m"></td></tr>`).join("")}
           <tr><th>TOTAL</th><th></th><th data-o="tw" style="font-size:18px"></th><th data-o="cg" style="font-size:18px"></th><th data-o="tm" style="font-size:18px"></th></tr>
         </table></div>
