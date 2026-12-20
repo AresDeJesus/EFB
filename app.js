@@ -262,6 +262,9 @@ function irA(s, pagina) {
   document.querySelectorAll(".seccion").forEach((x) => x.classList.toggle("on", x.id === "s_" + s));
   if (window.pintarSeccion) pintarSeccion(s);
   if (s === "mapa" && (typeof MapaVista !== "undefined")) MapaVista.redibujar();
+  // v42: la carta abierta vive dentro del mapa; en otra sección se esconde y vuelve al regresar al mapa
+  $("overlay").classList.toggle("fuera", s !== "mapa");
+  if (s === "mapa" && $("overlay").classList.contains("on")) requestAnimationFrame(() => { ponerCartaEnMapa(); ajustarCarta(); });
   if (s === "cartas") pintarCartas();
   if (s === "mas") pintarMas();
   if (s === "plan") ponerPaso(S.pagina.plan || 1);
@@ -782,21 +785,42 @@ function pintarCartas() {
   if (!$("cartas_lista")) return;
   let enRuta = []; try { enRuta = rutaIds().filter((k) => CARTAS[k]); } catch (_) {}
   const otros = Object.keys(CARTAS).filter((k) => !enRuta.includes(k));
+  // v42 (pedido del usuario): una lista por aeródromo que se despliega con un toque; cada carta numerada.
+  // Tocar la carta la abre dentro del mapa. «Cambiar», «Quitar» y «Elegir foto» quedan a la derecha de cada una.
+  S.cartasAbiertas = S.cartasAbiertas || {};
   const bloque = (ap) => {
-    const l = CARTAS[ap], si = l.filter((c) => guardadas.has(c[0])), no = l.filter((c) => !guardadas.has(c[0]));
-    const fila = (c, ok) => `<div class="cfila ${ok ? "ok" : ""}">
-        ${ok ? `<button class="cnom" onclick="mostrar('${c[0]}','${esc(nombreCarta(c[0]))}',true)">${esc(c[1])}</button>` : `<span class="cnom">${esc(c[1])}</span>`}
-        <span class="tag" style="background:var(${ok ? "--verde" : "--sub"})">${ok ? "GUARDADA" : "FALTA"}</span>
-        <span class="cacc">${ok ? `<button class="chip" onclick="elegir('${c[0]}')">Cambiar</button><button class="chip" onclick="quitar('${c[0]}')">Quitar</button>`
-                              : `<button class="chip" onclick="elegir('${c[0]}')">Elegir foto</button>`}</span></div>`;
-    return `<div class="card cbloque"><h2>${ap} · ${esc(punto(ap)?.nombre || "")} <small>${si.length}/${l.length}</small></h2>
-      ${si.map((c) => fila(c, true)).join("")}${no.map((c) => fila(c, false)).join("")}
-      <button class="cotra" onclick="otraCarta('${ap}')">+ Otra carta de ${ap}</button></div>`;
+    const l = CARTAS[ap], n = l.filter((c) => guardadas.has(c[0])).length;
+    const fila = (c, i) => { const ok = guardadas.has(c[0]);
+      return `<div class="cfila ${ok ? "ok" : ""}">
+        <button class="cnom" data-ver="${c[0]}"><i>${i + 1}.</i> ${esc(c[1])}${ok ? "" : ` <em>falta la foto</em>`}</button>
+        <span class="cacc">${ok ? `<button class="clink" onclick="elegir('${c[0]}')">Cambiar</button><button class="clink" onclick="quitar('${c[0]}')">Quitar</button>`
+                              : `<button class="clink" onclick="elegir('${c[0]}')">Elegir foto</button>`}</span></div>`; };
+    const nom = (punto(ap)?.nombre || ap).replace(/\s*\(.*\)$/, "");
+    return `<details class="cgrupo" data-ap="${ap}" ${S.cartasAbiertas[ap] ? "open" : ""}>
+      <summary><b>${esc(nom)}</b> <span>${ap}</span><small>${n} de ${l.length} cartas</small></summary>
+      ${l.map(fila).join("")}
+      <button class="cotra" onclick="otraCarta('${ap}')">+ Otra carta de ${ap}</button></details>`;
   };
   $("cartas_lista").innerHTML =
     (enRuta.length ? `<h2 class="grupo" style="margin-top:4px">En tu ruta de hoy</h2>${enRuta.map(bloque).join("")}` : "") +
     (otros.length ? `<h2 class="grupo">Otros aeródromos</h2>${otros.map(bloque).join("")}` : "");
+  $("cartas_lista").querySelectorAll("details").forEach((d) => d.ontoggle = () => { S.cartasAbiertas[d.dataset.ap] = d.open; guardar(); });
 }
+// v42: abrir una carta desde la lista = ir al mapa y verla encima, con la franja de vuelo a la vista
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-ver]"); if (!b) return;
+  const f = b.dataset.ver; irA("mapa"); mostrar(f, nombreCarta(f), true);
+});
+// la carta ocupa el lugar del mapa (debajo de la franja, encima de la barra de secciones)
+function ponerCartaEnMapa() {
+  const ov = $("overlay"), l = $("lienzo"); if (!l || !l.offsetHeight) return;
+  const r = l.getBoundingClientRect();
+  ov.style.height = "auto"; ov.style.top = r.top + "px"; ov.style.bottom = Math.max(0, innerHeight - r.bottom) + "px";
+  ov.style.left = r.left + "px"; ov.style.right = Math.max(0, innerWidth - r.right) + "px";
+}
+// si cambia el tamaño del mapa (girar el iPad, aparece «Sobre …» abajo), la carta lo sigue
+const seguirMapa = () => { if ($("overlay").classList.contains("on")) requestAnimationFrame(() => { ponerCartaEnMapa(); ajustarCarta(); }); };
+if (window.ResizeObserver) new ResizeObserver(seguirMapa).observe($("lienzo")); else addEventListener("resize", seguirMapa);
 let urlActual = null;
 // modo: "salida" (10-9 de origen) · "llegada" (aproximación) · "tierra" (10-9 de destino) · "ver"
 let ovCarta = null, ovModo = null, calibrando = null;
@@ -813,7 +837,8 @@ async function mostrar(f, titulo, modo) {
   $("b_desp").style.display = modo === "salida" && !S.t0 ? "" : "none";
   $("b_tierra").style.display = modo === "llegada" ? "" : "none";
   $("b_calib").style.display = "none";   // calibración solo útil con GPS (el usuario prefiere modo manual)
-  $("overlay").classList.add("on"); avionEnCarta();
+  if (S.seccion !== "mapa") irA("mapa");
+  $("overlay").classList.add("on"); ponerCartaEnMapa(); avionEnCarta();
   if (img.complete && img.naturalWidth) requestAnimationFrame(ajustarCarta);
 }
 function cerrarCarta() { $("overlay").classList.remove("on"); ovCarta = null; calibrando = null; }
@@ -969,17 +994,12 @@ function pintarDR(e) {
   const clave = [volando, conGps, sig, S.fase, ruta().map((p) => p.id).join(), guardadas.size].join("|");
   if (clave === drClave) return; drClave = clave;
   const b = (cls, acc, txt) => `<button class="btn ${cls}" data-dr="${acc}">${txt}</button>`;
-  // v41 (pedido del usuario): abajo solo las cartas de los aeródromos de la ruta, para abrir la que quieras cuando quieras.
-  // EN VUELO / EN TIERRA quedan en el botón de arriba. Sin GPS en vuelo siguen «Sobre …» y la velocidad para corregir la estimada.
+  // v42 (pedido del usuario): abajo del mapa ya no sale nada; las cartas están en la sección Cartas.
+  // Solo en vuelo sin GPS quedan «Sobre …» y la velocidad, para corregir la posición estimada.
   let h = "";
   if (volando && !conGps) h += ruta().map((p, i) => i >= sig && i < ruta().length ? b("gris", "sobre:" + i, "Sobre " + p.id) : "").join("") + b("gris", "gs:-5", "Vel −5") + b("gris", "gs:5", "Vel +5");
-  const ids = [...new Set([destino().id, ruta()[0].id, ...ruta().map((p) => p.id)])].filter((id) => CARTAS[id]);
-  // orden: en tierra antes de salir, primero el origen; en vuelo, primero el destino
-  if (!volando) ids.sort((a, c) => (a === ruta()[0].id ? -1 : c === ruta()[0].id ? 1 : 0));
-  h += ids.map((id) => CARTAS[id].map(([f, l]) =>
-    `<button class="btn carta_b" data-dr="carta:${f}"><small>${id}</small>${esc(l.replace(/^Aeropuerto /, ""))}</button>`).join("")).join("");
-  if (!ids.length) h += `<p class="info">No hay cartas para estos aeródromos.</p>`;
-  $("dr").innerHTML = h;
+  $("dr").innerHTML = h; $("dr").hidden = !h;
+  if ($("overlay").classList.contains("on")) requestAnimationFrame(ponerCartaEnMapa);
 }
 $("dr").onclick = (ev) => {
   const btn = ev.target.closest("[data-dr]"); if (!btn) return;
@@ -1160,7 +1180,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v41";
+const APP_VERSION = "v42";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.
@@ -1177,7 +1197,8 @@ function altoPantalla() {
     corto = fisico - h >= 16 && fisico - h <= 60;
   }
   document.documentElement.classList.toggle("ios-corto", corto);
-  for (const id of ["app", "overlay"]) { const el = $(id); if (el) { el.style.bottom = "auto"; el.style.height = h + "px"; } }
+  // v42: «overlay» ya no va aquí: la carta no es de pantalla completa (va dentro del mapa)
+  for (const id of ["app"]) { const el = $(id); if (el) { el.style.bottom = "auto"; el.style.height = h + "px"; } }
   document.documentElement.style.setProperty("--alto", h + "px");
 }
 altoPantalla();
