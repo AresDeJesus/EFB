@@ -509,4 +509,20 @@ label{font-size:13.5px;font-weight:600;text-transform:none;letter-spacing:0}
 .sub .fuente_p{display:block;font-size:12.5px;margin-top:2px;opacity:.8}
 .prep h2 small{font-weight:600}
 .bita_l1 span{font-weight:600}
+/* v41: tabla de tramos en el celular = una ficha por tramo (4 columnas, nombre del dato arriba) */
+@media (max-width:560px){
+  #tramos,#tramos tbody{display:block;width:100%}
+  #tramos tr{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 10px;padding:12px 2px;border-bottom:1px solid var(--line)}
+  #tramos tr:first-child{display:none}
+  #tramos td,#tramos th{display:block;border:0;padding:0;text-align:left;background:none;font-size:16px;min-width:0}
+  #tramos td:first-child,#tramos th:first-child{grid-column:1/-1;font-size:18px}
+  #tramos [data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:600;color:var(--sub)}
+  #tramos th:empty{display:none}
+  #tramos tr.total{grid-template-columns:repeat(3,1fr)}
+  #tramos td.nota_t{grid-column:1/-1;font-size:13px}
+}
+/* v41: barra de abajo del mapa = cartas de la ruta, se desliza de lado */
+#dr{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#dr .btn.carta_b{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 14px;font-size:15px;line-height:1.15;background:var(--card);color:var(--txt);border:1.5px solid var(--line)}
+#dr .btn.carta_b small{font-size:11.5px;font-weight:700;color:var(--cian)}
 .pl_n{text-transform:lowercase;letter-spacing:0;font-weight:700;font-size:12px}.pl_n::first-letter{text-transform:uppercase}

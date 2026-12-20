@@ -639,11 +639,12 @@ function pintarPlan() {
   const hh = (ms) => `${hUtc(ms)}Z<small class="loc">${hLoc(ms)} loc</small>`;
   $("tramos").innerHTML = "<tr><th>Tramo</th><th>MC</th><th>Viento</th><th>HDG (M)</th><th>GS</th><th>NM</th><th>Tiempo</th><th>Acum.</th><th>ETA (UTC)</th></tr>" +
     T.map((t) => { const r = triangulo(t, msSal), m = t.d / r.gs * 60; acu += m;
-      return `<tr><td>${t.de.id} → <b>${t.a.id}</b></td><td><b>${z(t.mc)}°</b><small style="display:block;color:var(--sub)">TC ${z(t.tc)}</small></td>
-        <td>${r.w ? z(r.w.dir) + "/" + Math.round(r.w.vel) : "—"}</td><td><b>${z(aMag(r.hdg, t.var))}°</b></td>
-        <td><b>${Math.round(r.gs)}</b></td><td>${t.d.toFixed(0)}</td><td>${Math.round(m)} min</td><td>${hm(acu, ":")}</td>
-        <td class="eta_c"><b>${hh(msSal + acu * 60000)}</b></td></tr>`; }).join("") +
-    `<tr><th>Total</th><th></th><th></th><th></th><th></th><th>${tot.toFixed(0)}</th><th>${hm(mTot)}${gph ? `<br>${(mTot / 60 * gph).toFixed(1)} gal` : ""}</th><th></th><th>${hh(msSal + mTot * 60000)}</th></tr>` +
+      // v41: data-l = nombre de cada dato; en el celular la fila se vuelve una ficha (sin tabla ancha que no se puede mover)
+      return `<tr><td>${t.de.id} → <b>${t.a.id}</b></td><td data-l="MC"><b>${z(t.mc)}°</b><small style="display:block;color:var(--sub)">TC ${z(t.tc)}</small></td>
+        <td data-l="Viento">${r.w ? z(r.w.dir) + "/" + Math.round(r.w.vel) : "—"}</td><td data-l="HDG (M)"><b>${z(aMag(r.hdg, t.var))}°</b></td>
+        <td data-l="GS"><b>${Math.round(r.gs)}</b></td><td data-l="NM">${t.d.toFixed(0)}</td><td data-l="Tiempo">${Math.round(m)} min</td><td data-l="Acum.">${hm(acu, ":")}</td>
+        <td class="eta_c" data-l="ETA"><b>${hh(msSal + acu * 60000)}</b></td></tr>`; }).join("") +
+    `<tr class="total"><th>Total</th><th></th><th></th><th></th><th></th><th data-l="NM">${tot.toFixed(0)}</th><th data-l="Tiempo">${hm(mTot)}${gph ? `<br>${(mTot / 60 * gph).toFixed(1)} gal` : ""}</th><th></th><th data-l="ETA">${hh(msSal + mTot * 60000)}</th></tr>` +
     `<tr><td colspan="9" class="nota_t">ETA = hora de salida del plan (${hUtc(msSal)}Z, ${hLoc(msSal)} local) + tiempo acumulado, sin ascenso ni rodaje. En vuelo, las ETA corregidas salen en la franja de estimados del mapa.</td></tr>`;
   pintarCombustible();
   pintarViento(msSal);
@@ -665,7 +666,7 @@ const FORM_ATC = `
   <div><label>Pista</label><input data-k="atc_pista" inputmode="numeric"></div>
   <div><label>Transponder</label><input data-k="atc_xpdr" inputmode="numeric" maxlength="4" placeholder="ATC · STBY"></div></div>
   <div class="fila"><div><label>Frecuencia salida</label><input data-k="atc_freq" inputmode="decimal"></div>
-  <div><label>QNH</label><input data-k="atc_qnh" inputmode="numeric"></div></div>
+  <div><label>QNH (inHg)</label><input data-k="atc_qnh" inputmode="decimal"></div></div>
   <label>Notas / enmiendas</label><textarea data-k="atc_notas"></textarea>
   <p class="nota">Colación: límite · salida · altitud · pista · transponder · (frecuencia · QNH)</p>
   <button class="btn gris" data-borrar="atc_">Borrar autorización</button>`;
@@ -715,7 +716,8 @@ function atcPrevisto() {
   const m = M && M.metar[o.id] && Date.now() - M.metar[o.id].obs * 1000 < 3 * 3600000 ? M.metar[o.id] : null;
   const v = { atc_lim: o.id === d.id ? "LOCAL" : d.id, atc_alt: String(S.alt || "") };
   if (pista) v.atc_pista = pista[0];
-  if (m && m.altim) v.atc_qnh = String(Math.round(m.altim));
+  // v41: QNH en inHg (escala del altímetro del Cessna); el METAR de Perú lo da en hPa
+  if (m && m.altim) v.atc_qnh = (m.altim / 33.8639).toFixed(2);
   // viraje sugerido: del rumbo de pista (QFU magnético de la 10-9) hacia el rumbo magnético del primer tramo
   if (pista && T[0]) { const dif = ((T[0].mc - pista[1] + 540) % 360) - 180; if (Math.abs(dif) >= 15) v["chip:atc_vir"] = dif < 0 ? "IZQUIERDA" : "DERECHA"; }
   return v;
@@ -876,8 +878,9 @@ function ponerFase(f) {
     S.fase = "tierra";
     const ult = (S.bitacora || [])[S.bitacora ? S.bitacora.length - 1 : 0];
     if (S.t0 && ult && !ult.ater && ult.desp >= S.t0 - 60000) ult.ater = Date.now();
-    // v39: ya no abre la carta sola (pedido del usuario): quedan los botones «Carta de tierra» abajo del mapa
-    if (S.t0) S.aterrizado = true;
+    // v39: ya no abre la carta sola (pedido del usuario). v41: sin botón «Terminar»: EN TIERRA cierra el vuelo
+    // (la hora queda en la bitácora) y el próximo EN VUELO empieza uno nuevo
+    if (S.t0) { S.t0 = null; S.sim = 1; S.abierta = false; S.aterrizado = false; S.salidaVista = false; S.tramoGps = 0; }
   }
   guardar(); pintarFase();
 }
@@ -887,7 +890,7 @@ function pintarFase() {
 }
 $("b_fase").onclick = () => {
   const a = S.fase === "vuelo" ? "tierra" : "vuelo";
-  if (confirm(a === "vuelo" ? "¿Pasar a EN VUELO? Se quita la carta de tierra y empieza el vuelo." : "¿Pasar a EN TIERRA? Se abre la carta del aeropuerto.")) ponerFase(a);
+  if (confirm(a === "vuelo" ? "¿Pasar a EN VUELO? Se quita la carta de tierra y empieza el vuelo." : "¿Pasar a EN TIERRA? Termina el vuelo y anota la hora en la bitácora.")) ponerFase(a);
 };
 function cartaAeropuerto(id) { const f = (CARTAS[id] || []).find((c) => /aeropuerto/.test(c[0])); return f && f[0]; }
 function cartaSalida(auto) {
@@ -963,19 +966,19 @@ function pintarDR(e) {
   const T = tramos(), conGps = e.real && gpsVivo(), volando = !!S.t0;
   // con posición estimada: «Sobre X» solo de los puntos que faltan
   let sig = 0; if (volando && !conGps) { const s = recorrido(); sig = T.findIndex((t) => s < t.acc - 0.5) + 1; if (sig <= 0) sig = T.length; }
-  const clave = [volando, conGps, sig, S.fase, S.aterrizado, ruta().map((p) => p.id).join()].join("|");
+  const clave = [volando, conGps, sig, S.fase, ruta().map((p) => p.id).join(), guardadas.size].join("|");
   if (clave === drClave) return; drClave = clave;
   const b = (cls, acc, txt) => `<button class="btn ${cls}" data-dr="${acc}">${txt}</button>`;
+  // v41 (pedido del usuario): abajo solo las cartas de los aeródromos de la ruta, para abrir la que quieras cuando quieras.
+  // EN VUELO / EN TIERRA quedan en el botón de arriba. Sin GPS en vuelo siguen «Sobre …» y la velocidad para corregir la estimada.
   let h = "";
-  if (!volando) {
-    h = b("verde grande", "vuelo", "✈ EN VUELO · despegue") + b("", "salida", "Carta de tierra " + ruta()[0].id) + b("gris", "llegada", "Carta llegada " + destino().id);   // v23: resalta la carta que toca
-  } else {
-    if (!conGps) h += ruta().map((p, i) => i >= sig && i < ruta().length ? b("gris", "sobre:" + i, "Sobre " + p.id) : "").join("") + b("gris", "gs:-5", "Vel −5") + b("gris", "gs:5", "Vel +5");
-    h += S.fase === "vuelo" ? b("", "llegada", "Carta llegada " + destino().id) : b("", "tierrad", "Carta de tierra " + destino().id);
-    h += S.fase === "vuelo" ? b("gris", "tierra", "▣ EN TIERRA") : b("gris", "vuelo", "✈ EN VUELO");
-    h += b("gris", "fin", "Terminar");
-    if (!conGps) h += `<p class="info">Sin ubicación: posición estimada. Toca «Sobre …» al pasar cada punto para corregirla.</p>`;
-  }
+  if (volando && !conGps) h += ruta().map((p, i) => i >= sig && i < ruta().length ? b("gris", "sobre:" + i, "Sobre " + p.id) : "").join("") + b("gris", "gs:-5", "Vel −5") + b("gris", "gs:5", "Vel +5");
+  const ids = [...new Set([destino().id, ruta()[0].id, ...ruta().map((p) => p.id)])].filter((id) => CARTAS[id]);
+  // orden: en tierra antes de salir, primero el origen; en vuelo, primero el destino
+  if (!volando) ids.sort((a, c) => (a === ruta()[0].id ? -1 : c === ruta()[0].id ? 1 : 0));
+  h += ids.map((id) => CARTAS[id].map(([f, l]) =>
+    `<button class="btn carta_b" data-dr="carta:${f}"><small>${id}</small>${esc(l.replace(/^Aeropuerto /, ""))}</button>`).join("")).join("");
+  if (!ids.length) h += `<p class="info">No hay cartas para estos aeródromos.</p>`;
   $("dr").innerHTML = h;
 }
 $("dr").onclick = (ev) => {
@@ -984,6 +987,7 @@ $("dr").onclick = (ev) => {
   if (a === "vuelo") ponerFase("vuelo"); else if (a === "tierra") ponerFase("tierra");
   else if (a === "salida") cartaSalida(false); else if (a === "llegada") cartaYa(); else if (a === "tierrad") cartaTierra(false);
   else if (a === "sobre") sobre(+v); else if (a === "gs") ajGS(+v); else if (a === "fin") terminar();
+  else if (a === "carta") mostrar(v, nombreCarta(v), true);     // si falta cargarla, la carta lo dice
   drClave = ""; tick();
 };
 function despegue(sim) {
@@ -1130,7 +1134,7 @@ function tick() {
   if (e.activo && S.fase === "vuelo" && !S.abierta && !S.aterrizado && e.dDest <= S.umbral) {
     // v39: solo avisa; la carta se abre con el botón «Carta llegada» de abajo
     S.abierta = true; guardar();
-    alertaVuelo(`${destino().id} a ${Math.round(e.dDest)} NM`, `Carta de llegada: botón «Carta llegada ${destino().id}» abajo. Escucha el ATIS${destino().atis ? " " + destino().atis : ""}`, "var(--cian)");
+    alertaVuelo(`${destino().id} a ${Math.round(e.dDest)} NM`, `Sus cartas están abajo del mapa. Escucha el ATIS${destino().atis ? " " + destino().atis : ""}`, "var(--cian)");
   }
   // la carta de tierra NO se abre sola: el piloto usa el botón EN TIERRA / EN VUELO
   if ($("overlay").classList.contains("on")) avionEnCarta();
@@ -1156,7 +1160,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v40";
+const APP_VERSION = "v41";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.

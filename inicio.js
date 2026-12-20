@@ -66,7 +66,8 @@ function bloqueAero(id, rol) {
     if (pasa) h += `<p class="ad_nota malo">El cruzado pasa el máximo demostrado del ${esc(S.avion)} (${xw} kt).</p>`;
   } else if (v) h += `<div class="ad_fila">${dato("Viento", v.calma ? "Calma" : "Variable " + v.vel, v.calma ? "" : "kt")}</div>`;
   const d = densidad(p, m);
-  if (d) h += `<div class="ad_fila">${dato("QNH", d.qnh)}${dato("Temperatura", d.oat, "°C")}${dato("Densidad", d.da.toLocaleString("es"), "ft")}</div>`;
+  // v41: QNH en inHg (el altímetro del Cessna), con los hPa del METAR en chico
+  if (d) h += `<div class="ad_fila">${dato(`QNH (${d.qnh} hPa)`, (d.qnh / 33.8639).toFixed(2), "inHg")}${dato("Temperatura", d.oat, "°C")}${dato("Densidad", d.da.toLocaleString("es"), "ft")}</div>`;
   // pronóstico a tu hora: salida (en el de salida) o llegada (en el de llegada), en palabras cortas
   const taf = M && M.taf && M.taf[id], VV = ventanaVuelo(), ms = sal ? VV.ini : VV.fin;
   const r = taf && Meteo.tafEn ? Meteo.tafEn(taf.raw, ms) : null;
