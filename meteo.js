@@ -185,21 +185,22 @@ const Meteo = (() => {
     est.innerHTML = (e > 180 ? `<div class="aviso rojo">CLIMA VIEJO: lo último es de ${hace(ms)}. No lo uses para decidir: mira el respaldo de abajo o el briefing de CORPAC.</div>`
       : e > 90 ? `<div class="aviso">Clima desactualizado (${hace(ms)}): ${navigator.onLine ? "la actualización automática se retrasó; usa el respaldo de abajo" : "sin internet"}.</div>` : "") +
       (M.consultado
-        ? `METAR/TAF de la ruta directo de met.no: se revisa cada 5 min (última consulta ${hace(Date.parse(M.consultado))}). SIGMET de GitHub · ${ms > 0 ? hace(ms) : "sin datos"}` +
-          (edadSigmet() > 180 ? ` · <span class="vfrente">SIGMET viejos: revisa el briefing de CORPAC</span>` : "")
+        // v43: el aviso de SIGMET viejos va una sola vez, en la tarjeta de SIGMET de abajo
+        ? `METAR y TAF directo de met.no, revisados ${hace(Date.parse(M.consultado))}. SIGMET de ${ms > 0 ? hace(ms) : "sin datos"}.`
         : `Datos de ${esc(M.fuente)} · ${hace(ms)} (${new Date(ms).toISOString().slice(11, 16)}Z)`) +
       (M.errores && M.errores.length ? ` · <span class="vfrente">${esc(M.errores.join(" · "))}</span>` : "");
     // SIGMET: primero los que tocan la ruta
     const act = sigmetRuta().sort((a, b) => (b.enVuelo - a.enVuelo) || a.d - b.d);
     const es = edadSigmet(), hs = new Date(ms).toISOString().slice(11, 16) + "Z";
+    // v43: un solo aviso cuando los SIGMET están viejos (antes salían dos cuadros que decían casi lo mismo)
     const sigViejo = es > 60 ? `<div class="aviso ${es > 120 ? "rojo" : ""}"><b>SIGMET sin actualizar desde ${hs} (${hace(ms)}).</b>
-      Puede haber SIGMET nuevos que la app no ve. Toca <b>↻ Actualizar clima ahora</b> (arriba) o revísalos en aviationweather o en el briefing de CORPAC antes de salir.</div>` : "";
+      ${act.length ? "" : "En esos datos no había ninguno vigente, pero puede haber nuevos. "}Toca <b>↻ Actualizar clima ahora</b> o revísalos en el briefing de CORPAC antes de salir.</div>` : "";
     $("mt_sigmet").innerHTML = sigViejo + (act.length ? act.map((s) => `<div class="aviso ${!s.enVuelo ? "info" : s.d === 0 ? "rojo" : s.d < 25 ? "" : "info"}">
         <b>SIGMET ${esc(s.serie || "")} · ${esc(nombre(s))}</b> ${fl(s.base)}–${fl(s.tope)} · hasta ${hz(s.hasta)}
         · ${s.d === 0 ? "<b>CRUZA TU RUTA</b>" : `a ${Math.round(s.d)} NM de la ruta`}${s.enVuelo ? "" : " · <b>vence antes de tu salida</b> (revisa si lo renuevan)"}
         <details><summary>Texto</summary><pre class="crudo">${esc(s.raw || "")}</pre></details></div>`).join("")
-      : es > 60 ? `<div class="aviso info">En los datos de las ${hs} no queda ningún SIGMET vigente (no quiere decir que no haya ahora).</div>`
-      : `<div class="aviso info" style="border-color:var(--verde)">Sin SIGMET vigentes en la FIR Lima.</div>`);
+      : es > 60 ? ""
+      :`<div class="aviso info" style="border-color:var(--verde)">Sin SIGMET vigentes en la FIR Lima.</div>`);
     // aeródromos: los de la ruta primero
     const VV = typeof ventanaVuelo === "function" ? ventanaVuelo() : { ini: Date.now(), fin: Date.now() };
     const ids = ruta().map((p) => p.id), otros = Object.keys(Object.assign({}, M.metar, M.taf)).filter((i) => !ids.includes(i)).sort();
@@ -233,7 +234,7 @@ const Meteo = (() => {
   function aviso(cx, W) {
     const cruza = activos().find((s) => distRutaArea(s) === 0), es = edadSigmet();
     if (cruza || (M && es > 60)) {
-      const t = cruza ? `⚠ SIGMET ${nombre(cruza)} cruza la ruta · hasta ${hz(cruza.hasta)}`
+      const t = cruza ? `⚠ SIGMET ${nombre(cruza)} cruza la ruta hasta las ${hz(cruza.hasta)}`
         : `⚠ SIGMET sin actualizar (${hace(Date.parse(M.bajado))}): revísalos aparte`;
       cx.font = "800 14px -apple-system,Segoe UI";
       const max = Math.min(460, W - 110), lineas = [];

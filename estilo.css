@@ -546,4 +546,33 @@ label{font-size:13.5px;font-weight:600;text-transform:none;letter-spacing:0}
 .cgrupo .cacc{display:flex;gap:4px}
 .cgrupo .clink{background:none;border:0;color:var(--cian);font:inherit;font-size:14px;padding:10px 6px}
 .cgrupo .cotra{margin:6px 0 14px}
-.pl_n{text-transform:lowercase;letter-spacing:0;font-weight:700;font-size:12px}.pl_n::first-letter{text-transform:uppercase}
+.pl_n{text-transform:none;letter-spacing:0;font-weight:600;font-size:12.5px;min-width:0}
+/* v43: fila de punto de la ruta = texto (que se encoge) + botones fijos */
+.pl_p{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:9px 10px 9px 14px}
+.pl_txt{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:baseline}
+.pl_txt .pl_n{grid-column:1/-1}
+.pl_txt b{font-size:19px}
+.pl_txt small{flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl_acc button{width:40px;height:40px}
+/* v43: combustible editable: el nombre arriba y la casilla debajo (no se parte la palabra junto a la casilla) */
+td.comb_ed span{display:block;margin-bottom:4px}
+td.comb_ed input{width:72px;padding:6px 8px;display:inline-block}
+td.comb_ed small{color:var(--sub)}
+.comb th[colspan]{text-align:left}
+/* v43: «+ Punto» e «Invertir», «Rutas guardadas» y «Guardar ruta» a la misma altura */
+#s_plan .fila>div>select,#s_plan .fila>div>.btn{height:52px;margin:0}
+#s_plan .fila{align-items:end}
+/* v43: explicaciones largas plegadas */
+details.como{margin:10px 0 2px}
+details.como summary{list-style:none;cursor:pointer;color:var(--cian);font-size:14px;font-weight:600;padding:6px 0}
+details.como summary::-webkit-details-marker{display:none}
+details.como[open] summary{color:var(--sub)}
+details.como .nota{margin-top:4px}
+/* v43: celulares angostos (≤400 px, p. ej. Android de 360-384): la barra de arriba no se sale de la pantalla */
+@media (max-width:400px){
+  #barra{gap:5px;padding-left:6px;padding-right:6px}
+  #barra .pill{padding-left:9px;padding-right:9px;font-size:14px}
+  #barra .reloj b{font-size:15px}
+  #barra .reloj small{font-size:7.5px;letter-spacing:0}
+  #b_noche{display:none}
+}

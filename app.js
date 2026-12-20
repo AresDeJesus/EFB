@@ -415,8 +415,9 @@ function pintarPlanificador() {
   $("pl_avion").innerHTML = Object.keys(AVIONES).map((k) => `<option ${k === S.avion ? "selected" : ""}>${k}</option>`).join("");
   $("ruta").innerHTML = `<option value="">Rutas guardadas</option>` + Object.keys(todasRutas()).map((k) => `<option>${esc(k)}</option>`).join("");
   $("pl_puntos").innerHTML = ids.map((id, i) => { const p = punto(id);
-    return `<div class="pl_p"><span class="pl_n">${i === 0 ? "SALIDA" : i === ids.length - 1 ? "LLEGADA" : i}</span>
-      <b>${esc(id)}</b> <small>${esc(p.nombre || "")}${p.aprox ? " (aprox.)" : ""}${PUNTOS[id] ? "" : " · tuyo"}</small>
+    // v43: etiqueta arriba y nombre abajo en una línea; los botones ya no se salen con nombres largos (MALABRIGO)
+    return `<div class="pl_p"><div class="pl_txt"><span class="pl_n">${i === 0 ? "Salida" : i === ids.length - 1 ? "Llegada" : "Punto " + i}</span>
+      <b>${esc(id)}</b><small>${esc(p.nombre || "")}${p.aprox ? " (aprox.)" : ""}${PUNTOS[id] ? "" : ", tuyo"}</small></div>
       <span class="pl_acc"><button data-sub="${i}" ${i ? "" : "disabled"}>▲</button><button data-baj="${i}" ${i < ids.length - 1 ? "" : "disabled"}>▼</button>
       <button data-qui="${i}" ${ids.length > 2 ? "" : "disabled"}>✕</button></span></div>`; }).join("");
   $("pl_agregar").innerHTML = `<option value="">+ Punto</option>` + todos.map((k) => `<option value="${esc(k)}">${esc(k)} · ${esc(punto(k).nombre || "")}${punto(k).vfr ? " (punto visual)" : ""}</option>`).join("");
@@ -617,8 +618,8 @@ function pintarCombustible() {
   el.innerHTML = `<div class="comb ${mal ? "mal" : ""}">
     <table class="tabla"><tr><th colspan="2">Combustible ${esc(S.avion)} · ${c.gph} gal/h</th></tr>
       <tr><td>Viaje (${hm(c.min)})</td><td><b>${c.viaje.toFixed(1)}</b> gal</td></tr>
-      <tr><td>Arranque, rodaje y despegue <input id="pl_rodaje" inputmode="decimal" value="${c.rodaje}" style="width:64px;padding:4px 6px"></td><td><b>${c.rodaje.toFixed(1)}</b> gal</td></tr>
-      <tr><td>Reserva <input id="pl_reserva" inputmode="numeric" value="${c.resMin}" style="width:56px;padding:4px 6px"> min</td><td><b>${c.reserva.toFixed(1)}</b> gal</td></tr>
+      <tr><td class="comb_ed"><span>Arranque, rodaje y despegue</span><input id="pl_rodaje" inputmode="decimal" value="${c.rodaje}"> <small>gal</small></td><td><b>${c.rodaje.toFixed(1)}</b> gal</td></tr>
+      <tr><td class="comb_ed"><span>Reserva</span><input id="pl_reserva" inputmode="numeric" value="${c.resMin}"> <small>min</small></td><td><b>${c.reserva.toFixed(1)}</b> gal</td></tr>
       <tr><th>Mínimo a bordo</th><th>${c.req.toFixed(1)} gal</th></tr>
       <tr><td>Utilizable (tanques llenos)</td><td>${c.usable} gal · sobran <b style="color:var(--${mal ? "rojo" : "verde"})">${c.sobra.toFixed(1)}</b></td></tr>
       <tr><td>Autonomía con tanques llenos</td><td>${hm(c.autonomia)}</td></tr></table>
@@ -635,7 +636,7 @@ function pintarPlan() {
   aplicarAtcPrevisto();
   const T = tramos();
   const msSal = horaSalida(), tot = T[T.length - 1].acc, mTot = minutosHasta(0, tot, msSal), z = (x) => String(Math.round(x) % 360).padStart(3, "0");
-  $("b_ruta").textContent = rutaIds().join(" → ") + `  ·  ${tot.toFixed(0)} NM  ·  ${hm(mTot, ":")} h`;
+  $("b_ruta").textContent = rutaIds().join(" → ") + `, ${tot.toFixed(0)} NM, ${hm(mTot, ":")} h`;
   const gph = (AVIONES[S.avion] || {}).gph;
   // plan de vuelo operacional: tiempo de cada tramo, acumulado y hora estimada (ETA) sobre cada punto desde la hora de salida
   let acu = 0;
@@ -667,11 +668,11 @@ const FORM_ATC = `
   <label>Viraje a la altura de seguridad</label><div class="chips" data-grupo="atc_vir"><button class="chip">IZQUIERDA</button><button class="chip">DERECHA</button></div>
   <div class="fila3"><div><label>Altitud (ft)</label><input data-k="atc_alt" inputmode="numeric"></div>
   <div><label>Pista</label><input data-k="atc_pista" inputmode="numeric"></div>
-  <div><label>Transponder</label><input data-k="atc_xpdr" inputmode="numeric" maxlength="4" placeholder="ATC · STBY"></div></div>
+  <div><label>Transponder</label><input data-k="atc_xpdr" inputmode="numeric" maxlength="4" placeholder="ej. 4521"></div></div>
   <div class="fila"><div><label>Frecuencia salida</label><input data-k="atc_freq" inputmode="decimal"></div>
   <div><label>QNH (inHg)</label><input data-k="atc_qnh" inputmode="decimal"></div></div>
   <label>Notas / enmiendas</label><textarea data-k="atc_notas"></textarea>
-  <p class="nota">Colación: límite · salida · altitud · pista · transponder · (frecuencia · QNH)</p>
+  <p class="nota">Colación: límite, salida, altitud, pista y transponder (y frecuencia y QNH si te los dan).</p>
   <button class="btn gris" data-borrar="atc_">Borrar autorización</button>`;
 $("form_atc").innerHTML = FORM_ATC;
 // campos y chips: se enlazan en cualquier parte de la app (delegación)
@@ -823,7 +824,7 @@ const seguirMapa = () => { if ($("overlay").classList.contains("on")) requestAni
 if (window.ResizeObserver) new ResizeObserver(seguirMapa).observe($("lienzo")); else addEventListener("resize", seguirMapa);
 let urlActual = null;
 // modo: "salida" (10-9 de origen) · "llegada" (aproximación) · "tierra" (10-9 de destino) · "ver"
-let ovCarta = null, ovModo = null, calibrando = null;
+let ovCarta = null, ovModo = null;
 async function mostrar(f, titulo, modo) {
   if (!f) return;
   if (modo === true) modo = "ver"; if (modo === false) modo = "llegada";
@@ -832,16 +833,13 @@ async function mostrar(f, titulo, modo) {
   const img = $("ov_img");
   img.onerror = () => { img.removeAttribute("src"); $("ov_tit").textContent = titulo + " · FALTA CARGAR ESTA CARTA (menú Cartas)"; };
   if (blob) { urlActual = URL.createObjectURL(blob); img.src = urlActual; } else img.src = "cartas/" + f;
-  ovCarta = f; ovModo = modo; calibrando = null;
+  ovCarta = f; ovModo = modo;
   $("ov_tit").textContent = titulo;
-  $("b_desp").style.display = modo === "salida" && !S.t0 ? "" : "none";
-  $("b_tierra").style.display = modo === "llegada" ? "" : "none";
-  $("b_calib").style.display = "none";   // calibración solo útil con GPS (el usuario prefiere modo manual)
   if (S.seccion !== "mapa") irA("mapa");
   $("overlay").classList.add("on"); ponerCartaEnMapa(); avionEnCarta();
   if (img.complete && img.naturalWidth) requestAnimationFrame(ajustarCarta);
 }
-function cerrarCarta() { $("overlay").classList.remove("on"); ovCarta = null; calibrando = null; }
+function cerrarCarta() { $("overlay").classList.remove("on"); ovCarta = null; }
 
 // ---------- visor: la carta entera en la pantalla; zoom con dos dedos, doble toque o botones ----------
 const VZ = { esc: 1, x: 0, y: 0, w: 0, h: 0 };
@@ -892,8 +890,6 @@ $("ov_mas").onclick = () => zoomVZ(1.5); $("ov_menos").onclick = () => zoomVZ(1 
   v.addEventListener("pointerup", fin); v.addEventListener("pointercancel", fin);
 })();
 $("ov_cerrar").onclick = cerrarCarta;
-$("b_tierra").onclick = () => ponerFase("tierra");
-$("b_desp").onclick = () => ponerFase("vuelo");
 // ---------- fase manual: EN TIERRA / EN VUELO ----------
 function ponerFase(f) {
   if (f === "vuelo") {
@@ -915,7 +911,7 @@ function pintarFase() {
 }
 $("b_fase").onclick = () => {
   const a = S.fase === "vuelo" ? "tierra" : "vuelo";
-  if (confirm(a === "vuelo" ? "¿Pasar a EN VUELO? Se quita la carta de tierra y empieza el vuelo." : "¿Pasar a EN TIERRA? Termina el vuelo y anota la hora en la bitácora.")) ponerFase(a);
+  if (confirm(a === "vuelo" ? "¿Pasar a EN VUELO? Se quita la carta de tierra y empieza el vuelo." : "¿Pasar a EN TIERRA? Termina el vuelo.")) ponerFase(a);
 };
 function cartaAeropuerto(id) { const f = (CARTAS[id] || []).find((c) => /aeropuerto/.test(c[0])); return f && f[0]; }
 function cartaSalida(auto) {
@@ -923,39 +919,9 @@ function cartaSalida(auto) {
   mostrar(f, "EN TIERRA · " + nombreCarta(f), "salida");
 }
 
-// ---------- avión sobre la carta 10-9 (calibrada con 2 cruces de la cuadrícula) ----------
-S.calib = S.calib || {};
-function leerCoord(txt) {      // "06 47.2" / "06-47" / "6 47,5" → grados (S y W negativos)
-  const n = String(txt || "").replace(",", ".").match(/(\d+(?:\.\d+)?)/g); if (!n) return null;
-  const g = +n[0] + (n[1] ? +n[1] / 60 : 0); return isNaN(g) ? null : -g;
-}
-$("b_calib").onclick = () => {
-  calibrando = [];
-  $("ov_msg").textContent = "1/2 · Toca un cruce de la cuadrícula de la carta (arriba a la izquierda, por ejemplo 06-47 con 79-50).";
-};
-$("ov_img").addEventListener("click", (ev) => {
-  if (!calibrando) return;
-  const r = $("ov_img").getBoundingClientRect(), fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
-  const lat = leerCoord(prompt("Latitud SUR de ese cruce (grados minutos), ej.: 06 47")), lon = leerCoord(prompt("Longitud OESTE de ese cruce, ej.: 079 50"));
-  if (lat === null || lon === null) { $("ov_msg").textContent = "Dato no válido. Toca «Ubicar avión» para empezar otra vez."; calibrando = null; return; }
-  calibrando.push({ fx, fy, lat, lon });
-  if (calibrando.length === 1) { $("ov_msg").textContent = "2/2 · Ahora toca otro cruce lejos del primero (abajo a la derecha, por ejemplo 06-48 con 79-49)."; return; }
-  const [a, b] = calibrando;
-  if (Math.abs(a.lat - b.lat) < 1e-4 || Math.abs(a.lon - b.lon) < 1e-4) { $("ov_msg").textContent = "Los dos cruces deben tener latitud y longitud distintas. Otra vez: «Ubicar avión»."; calibrando = null; return; }
-  S.calib[ovCarta] = [a, b]; guardar(); calibrando = null;
-  $("ov_msg").textContent = "Carta calibrada. El avión aparecerá aquí cuando haya GPS."; avionEnCarta();
-});
-function avionEnCarta() {
-  const av = $("ov_avion"), c = ovCarta && S.calib[ovCarta];
-  if (!c || !gpsVivo()) { av.style.display = "none";
-    if (!calibrando) $("ov_msg").textContent = ""; return; }
-  const [a, b] = c, fx = a.fx + (gps.lon - a.lon) / (b.lon - a.lon) * (b.fx - a.fx), fy = a.fy + (gps.lat - a.lat) / (b.lat - a.lat) * (b.fy - a.fy);
-  const dentro = fx > -0.05 && fx < 1.05 && fy > -0.05 && fy < 1.05;
-  av.style.display = dentro ? "block" : "none";
-  av.style.left = (fx * 100) + "%"; av.style.top = (fy * 100) + "%";
-  av.style.transform = `translate(-50%,-50%) rotate(${gps.trk || 0}deg)`;
-  $("ov_msg").textContent = dentro ? `GPS · ${Math.round(gps.kt)} kt` : "GPS: fuera de esta carta";
-}
+// v43: se quitó «Ubicar avión» (calibrar la carta con 2 cruces de la cuadrícula): no se usaba.
+// avionEnCarta queda para no romper las llamadas: solo limpia el visor.
+function avionEnCarta() { $("ov_avion").style.display = "none"; $("ov_msg").textContent = ""; }
 // =================== plan: llegada ===================
 function pintarLlegada() {
   const d = destino(), lista = CARTAS[d.id] || [];
@@ -1179,8 +1145,23 @@ setInterval(tick, 1000);
 async function mantenerPantalla() { try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (_) {} }
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
+// v43: sin cadenas «a · b · c» en pantalla (pedido de estilo del usuario): al mostrarse, el «·» separador pasa a coma.
+// Vale para todo lo que pinta la app, también los textos de contenido.js; no toca lo que escribe el usuario.
+(function sinPuntos() {
+  const re = /\s+·\s+/g, ini = /^\s*·\s+/;
+  const limpiar = (n) => {
+    if (n.nodeType === 3) { const t = n.nodeValue; if (t.includes("·")) { const u = t.replace(ini, " ").replace(re, ", "); if (u !== t) n.nodeValue = u; } return; }
+    if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|INPUT)$/.test(n.tagName)) return;
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let x; while ((x = w.nextNode())) limpiar(x);
+  };
+  limpiar(document.body);
+  new MutationObserver((ms) => ms.forEach((m) => { if (m.type === "characterData") limpiar(m.target); else m.addedNodes.forEach(limpiar); }))
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
+  // opciones de los <select> (no son nodos de texto sueltos)
+  document.addEventListener("focusin", (e) => { if (e.target.tagName === "SELECT") [...e.target.options].forEach((o) => { if (o.text.includes("·")) o.text = o.text.replace(re, ", "); }); });
+})();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v42";
+const APP_VERSION = "v43";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.

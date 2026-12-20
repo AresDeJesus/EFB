@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -104,15 +104,15 @@
             <div id="alt_avisos" style="margin-top:10px"></div>
             <table id="tramos" class="tabla"></table>
             <div id="pl_comb"></div>
-            <p class="nota" id="fuentes"></p>
+            <details class="como"><summary>¿Cómo funciona?</summary><p class="nota" id="fuentes"></p></details>
           </div>
           <div class="card" data-paso="2">
             <h2>Viento de la ruta y mejor altitud</h2>
             <p class="nota" id="v_estado"></p>
             <button class="btn" id="b_viento">Descargar / actualizar viento</button>
             <table class="tabla asesor" id="v_asesor"></table>
-            <p class="nota">Toda la ruta a cada altitud, con tu TAS plan y el viento pronosticado. Misma TAS a todas las altitudes y sin ascenso: compara entre altitudes, no es el tiempo exacto. «no vale» = no cumple la tabla semicircular en algún tramo.</p>
-            <h3 style="margin:14px 0 6px;font-size:14px;color:var(--sub)">PERFIL: VIENTO EN CADA PUNTO Y ALTITUD</h3>
+            <details class="como"><summary>¿Cómo funciona?</summary><p class="nota">Toda la ruta a cada altitud, con tu TAS plan y el viento pronosticado. Misma TAS a todas las altitudes y sin ascenso: compara entre altitudes, no es el tiempo exacto. «no vale» = no cumple la tabla semicircular en algún tramo.</p></details>
+            <h3 style="margin:14px 0 6px;font-size:14px;color:var(--sub)">Viento en cada punto y altitud</h3>
             <div style="overflow-x:auto"><table class="tabla perfil" id="v_perfil"></table></div>
             <p class="nota"><span class="vcola">verde = de cola</span> · <span class="vfrente">rojo = de frente</span> sobre el rumbo del tramo. Flecha = hacia dónde sopla; número = nudos; debajo, de dónde viene y la desviación ISA.</p>
             <table class="tabla" id="v_tabla"></table>
@@ -120,17 +120,17 @@
             <label style="display:flex;gap:10px;align-items:center;text-transform:none;font-size:15px"><input type="checkbox" id="vm_on" style="width:26px;height:26px"> Usar viento manual (ATIS / Windy / AeroWeather)</label>
             <div class="fila"><div><label>Viento de (°)</label><input id="vm_dir" inputmode="numeric"></div><div><label>Velocidad (kt)</label><input id="vm_vel" inputmode="numeric"></div></div>
             <button class="btn gris" id="b_windy">Ver la ruta en Windy</button>
-            <p class="nota">Descárgalo con internet el día del vuelo (en tierra). Es pronóstico de modelo (Open-Meteo), no observación: compara con METAR/ATIS y corrige con el viento manual si no cuadra. Rumbos verdaderos.</p>
+            <details class="como"><summary>¿Cómo funciona?</summary><p class="nota">Descárgalo con internet el día del vuelo (en tierra). Es pronóstico de modelo (Open-Meteo), no observación: compara con METAR/ATIS y corrige con el viento manual si no cuadra. Rumbos verdaderos.</p></details>
           </div>
           <div class="card" data-paso="3">
             <h2>Clima y peligros de la ruta</h2>
             <p class="nota" id="mt_estado"></p>
             <a class="btn" id="mt_ahora" href="https://github.com/AresDeJesus/EFB/actions/workflows/meteo.yml" target="_blank" rel="noopener">↻ Actualizar clima ahora (GitHub)</a>
-            <p class="nota" id="mt_ahora_txt">Se abre GitHub: toca <b>Run workflow</b> y otra vez <b>Run workflow</b>. Vuelve a la app: en 1–2 min trae SIGMET, METAR y TAF nuevos solo. Necesitas tu sesión de GitHub abierta.</p>
+            <details class="como"><summary>¿Cómo funciona?</summary><p class="nota" id="mt_ahora_txt">Se abre GitHub: toca <b>Run workflow</b> y otra vez <b>Run workflow</b>. Vuelve a la app: en 1–2 min trae SIGMET, METAR y TAF nuevos solo. Necesitas tu sesión de GitHub abierta.</p></details>
             <div id="mt_sigmet"></div>
             <div id="mt_aeros"></div>
             <a class="btn gris" id="mt_awc" target="_blank" rel="noopener">Ver en aviationweather.gov (respaldo)</a>
-            <p class="nota">METAR, TAF y SIGMET de la FIR Lima (aviationweather.gov), actualizados cada 30 min. Los SIGMET vigentes salen también en el mapa. Es una ayuda: no reemplaza el briefing oficial de CORPAC ni la información de ATS.</p>
+            <details class="como"><summary>¿Cómo funciona?</summary><p class="nota">METAR, TAF y SIGMET de la FIR Lima (aviationweather.gov), actualizados cada 30 min. Los SIGMET vigentes salen también en el mapa. Es una ayuda: no reemplaza el briefing oficial de CORPAC ni la información de ATS.</p></details>
           </div>
           <div class="card" id="notam_card" data-paso="4">
             <h2>NOTAM de la ruta</h2>
@@ -142,7 +142,7 @@
             </div>
             <textarea id="nt_txt" rows="5" placeholder="O pega aquí el texto de los NOTAM (de CORPAC o de otra fuente oficial)"></textarea>
             <div class="fila"><button class="btn gris" id="nt_leer">Revisar NOTAM</button><button class="btn gris" id="nt_borrar">Borrar</button></div>
-            <p class="nota">La página de CORPAC no deja que otras apps lean los NOTAM: cópialos ahí (selecciona todo → Copiar) y pégalos aquí. La app los ordena por aeródromo y marca en rojo los que cierran pista o aeródromo o dejan fuera de servicio una radioayuda. Lee siempre el texto completo: esta revisión no reemplaza el briefing oficial.</p>
+            <details class="como"><summary>¿Cómo funciona?</summary><p class="nota">La página de CORPAC no deja que otras apps lean los NOTAM: cópialos ahí (selecciona todo → Copiar) y pégalos aquí. La app los ordena por aeródromo y marca en rojo los que cierran pista o aeródromo o dejan fuera de servicio una radioayuda. Lee siempre el texto completo: esta revisión no reemplaza el briefing oficial.</p></details>
           </div>
           <div class="card" data-paso="5">
             <h2>Salida · autorización ATC</h2>
@@ -151,7 +151,7 @@
           </div>
           <div class="card" data-paso="5">
             <h2>Llegada esperada · <span id="dest_nombre"></span></h2>
-            <p class="nota">Las cartas no se abren solas: abajo del mapa están todas las cartas de los aeródromos de la ruta, para abrir la que quieras. Al llegar a la distancia de «Avisar llegada a (NM)» sale un aviso con el ATIS.</p>
+            <p class="nota">Las cartas no se abren solas: ábrelas desde la sección Cartas. Al llegar a la distancia de «Avisar llegada a (NM)» sale un aviso con el ATIS.</p>
             <div class="chips" id="cartas_chips"></div>
             <div class="fila" style="margin-top:10px">
               <div class="dato"><small>ATIS</small><b id="ll_atis"></b></div>
@@ -242,9 +242,6 @@
 
 <div id="overlay">
   <div class="barra"><span id="ov_tit">Carta</span>
-    <button id="b_desp">✈ EN VUELO → quitar carta</button>
-    <button id="b_tierra">▣ EN TIERRA → carta de tierra</button>
-    <button id="b_calib" style="display:none">Ubicar avión</button>
     <button id="ov_cerrar">✕ Cerrar</button></div>
   <div id="ov_msg"></div>
   <div class="scroll" id="ov_vista"><div id="ov_marco"><img id="ov_img" alt=""><div id="ov_avion"></div></div>
