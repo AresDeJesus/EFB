@@ -3,7 +3,14 @@
 const SECC = { pre: "PRE", brief: "VUELO", normal: "VUELO", emerg: "EMERG", herr: "HERR" };
 const esBrief = (p) => /^b\d/.test(p.id) || p.id === "atc" || p.id === "atis";
 
-function avionDatos() { return (window.CONTENIDO && CONTENIDO.aviones && CONTENIDO.aviones[S.avion]) || null; }
+function avionDatos() { const A = (window.CONTENIDO && CONTENIDO.aviones && CONTENIDO.aviones[S.avion]) || null; if (A) agregarComunes(A); return A; }
+// v39: páginas que valen para todos los aviones (no vienen del PDF de cada uno)
+function agregarComunes(A) {
+  if (A.paginas.some((p) => p.id === "falla_com")) return;
+  A.paginas.push({ id: "falla_com", grupo: "EMERG", titulo: "Falla de comunicaciones", corto: "Falla de comunicaciones",
+    sub: "7600 y señales luminosas de la torre", fuente: "OACI Anexo 2, Apéndice 1, y LAR 91.265",
+    bloques: [{ tipo: "especial", id: "falla_com" }] });
+}
 function paginasDe(sec) {
   const A = avionDatos(); if (!A) return [];
   const l = A.paginas.filter((p) => p.grupo === SECC[sec] &&
@@ -29,7 +36,7 @@ function pintarSeccion(sec) {
   S.pagina[sec] = pid;
   el.innerHTML = `<nav class="lista">${(sec === "pre" || sec === "herr") ? `<button class="volver" data-volver>‹ Más</button>` : ""}${lista.map((p) => {
     const pr = progreso(p);
-    return `<button data-p="${p.id}" class="${p.id === pid ? "on" : ""} ${claseProg(p)}">${pr ? `<span class="prog">${pr}</span>` : ""}${esc(p.corto || p.titulo)}<small>${esc(p.modelo ? p.modelo + " · " : "")}${esc(p.sub || "")}</small></button>`;
+    return `<button data-p="${p.id}" class="${p.id === pid ? "on" : ""} ${claseProg(p)}">${pr ? `<span class="prog">${pr}</span>` : ""}${esc(p.corto || p.titulo)}<small>${esc([p.modelo, p.sub].filter(Boolean).join(", "))}</small></button>`;
   }).join("")}</nav><div class="pag" id="pag_${sec}"></div>`;
   el.querySelectorAll(".lista button[data-p]").forEach((b) => b.onclick = () => { S.pagina[sec] = b.dataset.p; guardar(); pintarSeccion(sec); });
   const p = lista.find((x) => x.id === pid), i = lista.indexOf(p);
@@ -47,7 +54,8 @@ function pintarSeccion(sec) {
 function reconstruirPaginas() { if (SECC[S.seccion]) pintarSeccion(S.seccion); }
 
 function renderPagina(p, sec) {
-  let h = `<h1>${esc(p.titulo)}</h1><div class="sub">${esc(p.modelo ? p.modelo + " · " : "")}${esc(p.sub || "")}${p.fuente ? " · " + esc(p.fuente) : ""}</div>`;
+  // v39 rediseño: subtítulo en frase y la fuente en su propia línea (sin cadenas con «·»)
+  let h = `<h1>${esc(p.titulo)}</h1><div class="sub">${esc([p.modelo, p.sub].filter(Boolean).join(", "))}${p.fuente ? `<small class="fuente_p">Fuente: ${esc(p.fuente)}</small>` : ""}</div>`;
   const conNombre = (p.bloques || []).some((b) => /\{NOMBRE\}/.test(b.html || ""));
   if (conNombre) h += `<div class="card"><label>Tu nombre (se guarda solo en este iPad)</label><input data-k="nombre_piloto" data-repinta="1"></div>`;
   (p.bloques || []).forEach((b, bi) => { h += renderBloque(b, bi, p, sec); });
@@ -131,6 +139,32 @@ const ESPECIALES = {
       <label>Notas</label><textarea data-k="atis_notas"></textarea>
       <button class="btn gris" data-borrar="atis_">Borrar ATIS</button></div>`) },
   cartas: { html: () => `<button class="btn" onclick="irA('cartas')">Abrir cartas guardadas</button>` },
+  // Tabla A1-1 del Anexo 2 de la OACI (Apéndice 1, 3.1), en su texto oficial en español. LAR 91.265 (b) para VMC.
+  falla_com: { html: () => {
+    const L = (c, d) => `<span class="luz ${c} ${d ? "dest" : ""}" aria-hidden="true"></span>`;
+    const f = [
+      [L("verde"), "Verde fija", "Autorizado para aterrizar", "Autorizado para despegar"],
+      [L("rojo"), "Roja fija", "Ceda el paso a las otras aeronaves y siga en el circuito", "Alto"],
+      [L("verde", 1), "Serie de destellos verdes", "Regrese para aterrizar *", "Autorizado para rodaje"],
+      [L("rojo", 1), "Serie de destellos rojos", "Aeródromo peligroso, no aterrice", "Apártese del área de aterrizaje en uso"],
+      [L("blanco", 1), "Serie de destellos blancos", "Aterrice en este aeródromo y diríjase a la plataforma *", "Regrese al punto de partida en el aeródromo"],
+      [L("piro"), "Luz pirotécnica roja", "A pesar de las instrucciones previas, no aterrice por ahora", "—"]];
+    return `<div class="fc_7600"><b>7600</b><span>Transponder en falla de comunicaciones</span></div>
+      <div class="bloque texto"><h3>En condiciones visuales (VMC)</h3><ol class="fc_pasos">
+        <li>Intenta comunicarte con la dependencia ATC por todos los medios que tengas.</li>
+        <li>Sigue el vuelo en VMC y aterriza en el <b>aeródromo adecuado más próximo</b>.</li>
+        <li>En el circuito de un aeródromo controlado, mantente atento a la torre: <b>señales luminosas</b>.</li>
+        <li>Al aterrizar, notifica tu llegada al ATC por el medio más rápido.</li></ol>
+        <p class="nota">LAR 91.265 (b) (1). En IMC el procedimiento es otro (mantener nivel, plan de vuelo, hora prevista): revísalo con tu instructor.</p></div>
+      <div class="bloque"><h3>Señales luminosas de la torre</h3><div class="fc_tabla">
+        <div class="fc_f fc_cab"><span></span><span>Luz</span><span>En vuelo</span><span>En tierra</span></div>
+        ${f.map((r) => `<div class="fc_f">${r.map((c) => `<span>${c}</span>`).join("")}</div>`).join("")}</div>
+        <p class="nota">* A su debido tiempo se le dará permiso para aterrizar y para el rodaje.</p></div>
+      <div class="bloque texto"><h3>Acuse de recibo</h3>
+        <p><b>En vuelo</b>: de día, <b>alabeando</b> (excepto en básico y final); de noche, <b>dos destellos con los faros de aterrizaje</b> (o encendiendo y apagando dos veces las luces de navegación).</p>
+        <p><b>En tierra</b>: de día, <b>moviendo alerones o timón de dirección</b>; de noche, dos destellos con los faros de aterrizaje (o luces de navegación).</p></div>
+      <div class="aviso info"><b>Diferencias con algunas tarjetas de escuela</b>: hay tarjetas que dicen «atento para autorización» para los destellos verdes en vuelo (la OACI dice «regrese para aterrizar»), «N/A» para los destellos blancos en vuelo (la OACI dice «aterrice en este aeródromo y diríjase a la plataforma») y «rojo y verde: precaución extrema», que <b>no está en la tabla de la OACI</b>. Si tu escuela enseña otra cosa, confírmalo con tu instructor.</div>`;
+  } },
   borrador: {
     html: () => `<div class="card"><p class="nota">Escribe con el dedo o el lápiz. Se guarda solo.</p>
       <canvas class="pizarra" style="width:100%;height:520px;background:var(--bg);border-radius:12px;touch-action:none;display:block"></canvas>

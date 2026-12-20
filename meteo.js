@@ -101,26 +101,58 @@ const Meteo = (() => {
     if (r.fuera) return `<div class="taf_en"><b>${etiqueta} ${h}:</b> el TAF no cubre esa hora.</div>`;
     return `<div class="taf_en"><b>TAF a tu ${etiqueta} (${h}):</b> ${esc(r.base)}${r.extra.map((x) => `<br><span class="vfrente">${esc(x)}</span>`).join("")}</div>`;
   };
-  let ultimoDirecto = 0;
-  async function respaldoDirecto() {
-    if (!M || Date.now() - ultimoDirecto < 9 * 60000) return;
-    const ids = [...new Set(ruta().filter((p) => p.aerodromo).map((p) => p.id).concat(Object.keys(M.metar || {})))];
-    const viejos = ids.filter((i) => !M.metar[i] || Date.now() - M.metar[i].obs * 1000 > 70 * 60000);
-    if (!viejos.length) return;
+  // v39: el METAR/TAF de los aeródromos de la ruta se baja DIRECTO de met.no al abrir la app y cada 5 min.
+  // GitHub (cada 30 min, a veces atrasado) queda para los SIGMET y como respaldo.
+  let ultimoDirecto = 0, ultimoTaf = 0;
+  async function directo(forzar) {
+    if (!navigator.onLine) return;
+    if (!forzar && Date.now() - ultimoDirecto < 4.5 * 60000) return;
+    if (!M) M = { fuente: "met.no", bajado: new Date(0).toISOString(), metar: {}, taf: {}, sigmet: [] };
+    M.metar = M.metar || {}; M.taf = M.taf || {};
+    const ids = [...new Set(ruta().filter((p) => p.aerodromo).map((p) => p.id))];
+    if (!ids.length) return;
     ultimoDirecto = Date.now();
+    const conTaf = Date.now() - ultimoTaf > 25 * 60000; if (conTaf) ultimoTaf = Date.now();
     const base = "https://api.met.no/weatherapi/tafmetar/1.0/";
     const ultimo = (txt, i) => txt.split("=").map((s) => s.replace(/\s+/g, " ").trim()).filter((s) => s.includes(i)).pop();
-    await Promise.all(viejos.map(async (i) => {
+    await Promise.all(ids.map(async (i) => {
       try {
-        const txt = await fetch(base + "metar.txt?icao=" + i).then((r) => r.ok ? r.text() : "");
+        const txt = await fetch(base + "metar.txt?icao=" + i, { cache: "no-store" }).then((r) => r.ok ? r.text() : "");
         const raw = ultimo(txt, i), m = raw && leerMetar(raw);
         if (m && (!M.metar[i] || m.obs > M.metar[i].obs)) { M.metar[i] = m; M.directo = new Date().toISOString(); }
-        const tt = await fetch(base + "taf.txt?icao=" + i).then((r) => r.ok ? r.text() : "");
+        if (!conTaf) return;
+        const tt = await fetch(base + "taf.txt?icao=" + i, { cache: "no-store" }).then((r) => r.ok ? r.text() : "");
         const traw = ultimo(tt, i);
         if (traw && (!M.taf[i] || M.taf[i].raw !== traw)) M.taf[i] = { raw: traw, directo: true };
-      } catch (_) { /* sin respuesta: queda lo de GitHub */ }
+      } catch (_) { /* sin respuesta: queda lo último */ }
     }));
+    M.consultado = new Date().toISOString();
     localStorage.setItem("efb_meteo", JSON.stringify(M));
+    avisarNuevo();
+  }
+  // ---------- aviso de METAR nuevo en salida o destino: destello en pantalla y vibración (sin sonido: no se oye con el motor) ----------
+  const VISTO = "efb_metar_visto";
+  function avisarNuevo() {
+    const r = ruta(); if (!M || !r.length) return;
+    let visto = {}; try { visto = JSON.parse(localStorage.getItem(VISTO) || "{}"); } catch (_) {}
+    const nuevos = [];
+    for (const i of [...new Set([r[0].id, r[r.length - 1].id])]) {
+      const m = M.metar[i]; if (!m) continue;
+      if (visto[i] && m.obs > visto[i]) nuevos.push(i);
+      if (!visto[i] || m.obs > visto[i]) visto[i] = m.obs;
+    }
+    localStorage.setItem(VISTO, JSON.stringify(visto));
+    if (!nuevos.length) return;
+    let el = $("aviso_metar");
+    if (!el) { el = document.createElement("button"); el.id = "aviso_metar"; document.body.appendChild(el);
+      el.onclick = () => { el.classList.remove("on"); if (typeof irA === "function") irA("plan");
+        if (typeof ponerPaso === "function") ponerPaso(3);
+        setTimeout(() => { const c = $("mt_aeros"); if (c) c.scrollIntoView({ block: "start", behavior: "smooth" }); }, 150); }; }
+    const m = M.metar[nuevos[0]];
+    el.innerHTML = `<b>METAR nuevo ${nuevos.join(" y ")}</b><span>${esc(m.raw.replace(/^(METAR |SPECI )?\w{4} /, "").slice(0, 70))}</span>`;
+    el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 20000);
+    try { if (navigator.vibrate) navigator.vibrate([150, 80, 150]); } catch (_) {}
   }
 
   async function cargar() {
@@ -137,7 +169,7 @@ const Meteo = (() => {
         }
       }
     } catch (_) { /* sin internet: queda la última copia */ }
-    try { await respaldoDirecto(); } catch (_) {}
+    try { await directo(true); } catch (_) {}
     pintar();
     // con el METAR nuevo: pista de salida y QNH previstos en la autorización (sin tocar lo que escribió el piloto)
     if (typeof aplicarAtcPrevisto === "function") { aplicarAtcPrevisto(); if (typeof enlazarCampos === "function") enlazarCampos(document); }
@@ -152,8 +184,8 @@ const Meteo = (() => {
     $("mt_awc").href = "https://aviationweather.gov/data/metar/?ids=" + encodeURIComponent((ids0.length ? ids0 : ["SPIM"]).join(",")) + "&hours=0&taf=1";
     est.innerHTML = (e > 180 ? `<div class="aviso rojo">CLIMA VIEJO: lo último es de ${hace(ms)}. No lo uses para decidir: mira el respaldo de abajo o el briefing de CORPAC.</div>`
       : e > 90 ? `<div class="aviso">Clima desactualizado (${hace(ms)}): ${navigator.onLine ? "la actualización automática se retrasó; usa el respaldo de abajo" : "sin internet"}.</div>` : "") +
-      (M.directo && Date.parse(M.directo) > ms
-        ? `METAR/TAF directo de met.no · ${hace(Date.parse(M.directo))} (GitHub se atrasó). SIGMET de ${esc(M.fuente)} · ${hace(ms)}` +
+      (M.consultado
+        ? `METAR/TAF de la ruta directo de met.no: se revisa cada 5 min (última consulta ${hace(Date.parse(M.consultado))}). SIGMET de GitHub · ${ms > 0 ? hace(ms) : "sin datos"}` +
           (edadSigmet() > 180 ? ` · <span class="vfrente">SIGMET viejos: revisa el briefing de CORPAC</span>` : "")
         : `Datos de ${esc(M.fuente)} · ${hace(ms)} (${new Date(ms).toISOString().slice(11, 16)}Z)`) +
       (M.errores && M.errores.length ? ` · <span class="vfrente">${esc(M.errores.join(" · "))}</span>` : "");
@@ -175,7 +207,9 @@ const Meteo = (() => {
       const m = M.metar[i], t = M.taf[i];
       const cat = m && m.cat ? `<span class="cat ${CAT[m.cat] || ""}">${m.cat}</span>` : "";
       const mv = m && Date.now() - m.obs * 1000 > 3 * 3600000;
-      return `<div class="aero"><div class="aero_t"><b>${i}</b> ${mv ? "" : cat} <small class="${mv ? "vfrente" : ""}">${m ? hace(m.obs * 1000) + (mv ? " · METAR viejo" : "") : "sin METAR"}</small></div>` +
+      // edad del METAR con color: verde hasta 45 min, ámbar hasta 90, rojo después (en Perú sale cada hora)
+      const min = m ? (Date.now() - m.obs * 1000) / 60000 : Infinity, ce = min <= 45 ? "ok" : min <= 90 ? "med" : "mal";
+      return `<div class="aero"><div class="aero_t"><b>${i}</b> ${mv ? "" : cat} ${m ? `<span class="edad_m ${ce}">${new Date(m.obs * 1000).toISOString().slice(11, 16)}Z · ${hace(m.obs * 1000)}${mv ? " · METAR viejo" : ""}</span>` : `<small>sin METAR</small>`}</div>` +
         (m ? `<pre class="crudo${mv ? " tachado" : ""}">${esc(m.raw)}</pre>` : "") +
         (t && i === ids[0] ? tafTxt(t.raw, VV.ini, "salida") : "") + (t && i === ids[ids.length - 1] && ids.length > 1 ? tafTxt(t.raw, VV.fin, "llegada") : "") +
         (t ? `<pre class="crudo taf">${esc(t.raw)}</pre>` : "") + "</div>";
@@ -234,6 +268,9 @@ const Meteo = (() => {
 
   cargar();
   setInterval(() => { if (navigator.onLine && !document.hidden) cargar(); }, 10 * 60000);
+  // METAR directo cada 5 min (cargar ya lo hace al abrir y cada 10 min); repinta la edad cada minuto
+  setInterval(async () => { if (navigator.onLine && !document.hidden) { try { await directo(false); } catch (_) {} pintar(); } }, 5 * 60000);
+  setInterval(() => { if (!document.hidden && S.seccion === "plan") pintar(); }, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && navigator.onLine) cargar(); });
   // enVuelo: vigente en algún momento entre tu salida y tu llegada (margen 30 min)
   const sigmetRuta = () => {
@@ -241,5 +278,5 @@ const Meteo = (() => {
     return activos().map((s) => Object.assign({ d: distRutaArea(s), nombre: nombre(s),
       enVuelo: s.hasta * 1000 >= v.ini - 30 * 60000 && (s.desde || 0) * 1000 <= v.fin + 30 * 60000 }, s));
   };
-  return { cargar, pintar, dibujar, aviso, edadSigmet, tafTxt, datos: () => M, sigmetRuta, hace, edad };
+  return { cargar, pintar, dibujar, aviso, edadSigmet, tafTxt, tafEn, datos: () => M, sigmetRuta, hace, edad };
 })();

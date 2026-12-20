@@ -87,7 +87,72 @@ body.en-sim #barra{display:none}
 /* estimados en vuelo (franja sobre los botones del mapa) */
 #estimados{display:flex;gap:6px;align-items:stretch;padding:6px 10px;background:var(--panel);border-top:1px solid var(--line);flex:none;overflow-x:auto}
 #estimados[hidden]{display:none}
-#estimados .est_t{align-self:center;font-size:11px;font-weight:800;color:var(--sub);letter-spacing:.06em;padding-right:4px}
+#estimados .est_t{align-self:stretch;font-size:11px;font-weight:800;color:var(--sub);letter-spacing:.06em;line-height:1.25;padding:2px 8px;background:none;border:1px solid var(--line);border-radius:8px;cursor:pointer;flex:none}
+#tramos .eta_c small.loc,#tramos th small.loc{display:block;font-weight:400;font-size:11px;color:var(--sub)}
+/* METAR: edad con color y aviso de METAR nuevo */
+.edad_m{font-size:13px;font-weight:800;padding:2px 8px;border-radius:6px;font-variant-numeric:tabular-nums}
+.edad_m.ok{color:var(--verde);background:color-mix(in srgb,var(--verde) 14%,transparent)}
+.edad_m.med{color:var(--ambar);background:color-mix(in srgb,var(--ambar) 16%,transparent)}
+.edad_m.mal{color:var(--rojo);background:color-mix(in srgb,var(--rojo) 14%,transparent)}
+#aviso_metar{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translate(-50%,calc(-100% - 90px - env(safe-area-inset-top)));z-index:70;display:flex;flex-direction:column;gap:2px;text-align:left;
+  width:min(560px,94vw);padding:12px 16px;border:2px solid var(--cian);border-radius:12px;background:var(--card);color:var(--txt);box-shadow:0 10px 30px #0009;transition:transform .35s ease-out}
+#aviso_metar b{font-size:17px;color:var(--cian)}
+#aviso_metar span{font-size:14px;font-family:ui-monospace,Consolas,monospace;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#aviso_metar.on{transform:translate(-50%,0);animation:destello_m .6s ease-in-out 3}
+@keyframes destello_m{50%{background:color-mix(in srgb,var(--cian) 30%,var(--card))}}
+/* v39 rediseño: tarjeta de aeródromo en Inicio (sin cápsulas ni «·»; nombre chico arriba, cifra grande) */
+.ad{border-left:4px solid var(--line);padding-left:14px;margin-left:-4px}
+.ad.c_verde{border-left-color:var(--verde)}.ad.c_azul{border-left-color:var(--azul)}.ad.c_rojo{border-left-color:var(--rojo)}.ad.c_mag{border-left-color:var(--mag)}
+.ad_cab{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;color:var(--sub)}
+.ad_rol{font-weight:700}
+.ad_edad{font-variant-numeric:tabular-nums}.ad_edad.med{color:var(--ambar)}.ad_edad.mal{color:var(--rojo);font-weight:700}
+.ad_nom{display:flex;align-items:baseline;gap:10px;margin:2px 0 12px}
+.ad_nom b{font-size:30px;font-weight:900;letter-spacing:.01em}
+.ad_nom span{font-size:18px;color:var(--sub)}
+.ad_cat{font-style:normal;font-weight:800;font-size:15px;margin-left:auto}
+.ad_cat.verde{color:var(--verde)}.ad_cat.azul{color:var(--azul)}.ad_cat.rojo{color:var(--rojo)}.ad_cat.mag{color:var(--mag)}
+.ad_fila{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.ad_d small{display:block;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ad_d b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ad_d b u{text-decoration:none;font-size:14px;font-weight:600;color:var(--sub);margin-left:3px}
+.ad_d.malo b{color:var(--rojo)}
+.ad_taf{border-top:1px solid var(--line);padding-top:10px}
+.ad_taf small{font-size:13px;color:var(--sub)}
+.ad_taf p{margin:3px 0;font-family:ui-monospace,Consolas,monospace;font-size:15px;line-height:1.4}
+.ad_taf p.ad_temp{color:var(--ambar)}
+.ad_taf p.ad_temp small{font-family:-apple-system,"Segoe UI",sans-serif;color:var(--ambar);font-size:13px;margin-right:4px}
+.ad_nota{font-size:14px;color:var(--sub);margin:4px 0 8px}.ad_nota.malo{color:var(--rojo);font-weight:700}
+/* falla de comunicaciones */
+.fc_7600{display:flex;align-items:center;gap:14px;padding:12px 16px;margin:6px 0 12px;border-left:5px solid var(--rojo);background:color-mix(in srgb,var(--rojo) 12%,transparent);border-radius:10px}
+.fc_7600 b{font-size:44px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.fc_7600 span{font-size:15px;color:var(--sub)}
+.fc_pasos{margin:4px 0;padding-left:22px;line-height:1.5}
+.fc_tabla{display:flex;flex-direction:column}
+.fc_f{display:grid;grid-template-columns:34px minmax(90px,.8fr) 1fr 1fr;gap:10px;align-items:center;padding:10px 4px;border-top:1px solid var(--line);font-size:15px}
+.fc_f span:nth-child(2){font-weight:800}
+.fc_cab{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--sub);text-transform:uppercase;border-top:0}
+.luz{display:block;width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 2px #0006 inset}
+.luz.verde{background:#2fd16b;box-shadow:0 0 12px #2fd16b99}
+.luz.rojo{background:#ff4b4b;box-shadow:0 0 12px #ff4b4b99}
+.luz.blanco{background:#f4f4f0;box-shadow:0 0 12px #ffffff99}
+.luz.piro{background:radial-gradient(circle,#ffd0c0 0 20%,#ff4b4b 45%,#ff4b4b00 72%)}
+.luz.dest{animation:fc_dest 1s steps(1,end) infinite}
+@keyframes fc_dest{50%{opacity:.12}}
+@media (prefers-reduced-motion:reduce){.luz.dest{animation:none;outline:2px dashed var(--sub);outline-offset:3px}}
+@media (max-width:600px){.fc_f{grid-template-columns:28px 1fr 1fr;font-size:14px}.fc_f span:nth-child(2){grid-column:2/4}.fc_f span:first-child{grid-row:span 2}.fc_cab span:nth-child(2){display:none}}
+/* tarjeta de estimados para la torre */
+.atc_c{width:min(520px,94vw)}
+.atc_cab{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+.atc_cab span{font-size:20px;font-weight:800}
+.atc_cab small{color:var(--sub);font-size:14px}
+.atc_f{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.atc_f b{font-size:24px}
+.atc_h{font-size:34px;font-weight:800;line-height:1}
+.atc_h small{font-size:16px;color:var(--sub);margin-left:2px}
+.atc_m{font-size:13px;color:var(--sub);text-align:right;line-height:1.3}
+.atc_f.dst b{color:var(--mag)}
+.atc_frase{font-size:17px;margin:12px 0 4px;padding-left:10px;border-left:3px solid var(--mag)}
+.atc_c .btn{width:100%;margin-top:10px;min-height:52px;font-size:18px}
 #estimados .est{flex:1 0 auto;min-width:84px;display:flex;flex-direction:column;padding:4px 10px;border-radius:8px;border-left:3px solid var(--line);font-variant-numeric:tabular-nums}
 #estimados .est small{font-size:12px;font-weight:800;color:var(--sub)}
 #estimados .est b{font-size:21px;line-height:1.1}
@@ -328,6 +393,38 @@ html.ios-corto .ov_zoom{bottom:12px}
 #franja.franja4 #f_dist_i{display:block;margin:0;font-size:13px;opacity:.75}
 /* v34: GS en la franja; en el celular (angosto) letras algo más chicas para que entren las 5 celdas */
 @media (max-width:560px){#franja.franja4 .cel{padding:5px 6px}#franja.franja4 .cel b{font-size:19px}#franja.franja4 .cel small{font-size:9px}}
+/* v39: pantalla de vuelo en el celular. Arriba, grande: a dónde voy, con qué rumbo y en cuánto llego;
+   abajo, chico: destino, ETA, GS y fuente de la posición. En iPad sigue la franja de una fila. */
+#franja .solo_cel{display:none}
+@media (max-width:560px){
+  #franja.franja4{grid-template-columns:repeat(12,1fr)!important;grid-template-areas:
+    "sig sig sig sig tc tc tc tc ete ete ete ete" "dst dst dst eta eta eta gs gs gs fu fu fu"}
+  #franja.franja4 .solo_cel{display:block}
+  #franja.franja4 .cel:nth-child(1){grid-area:sig}#franja.franja4 .c_tc{grid-area:tc}#franja.franja4 .c_ete{grid-area:ete}
+  #franja.franja4 .cel:nth-child(2){grid-area:dst}#franja.franja4 .cel:nth-child(3){grid-area:eta}
+  #franja.franja4 .cel:nth-child(4){grid-area:gs}#franja.franja4 .cel.fuente{grid-area:fu}
+  #franja.franja4 .cel:nth-child(1) b,#franja.franja4 .c_tc b,#franja.franja4 .c_ete b{font-size:34px;line-height:1.05}
+  #franja.franja4 .cel:nth-child(1) b{color:#ff6fbf}
+  #franja.franja4 .cel:nth-child(2) b,#franja.franja4 .cel:nth-child(3) b,#franja.franja4 .cel:nth-child(4) b{font-size:17px}
+  #franja.franja4 .cel small{font-size:10px}
+  #franja.franja4 .cel:nth-child(-n+4) i{font-size:11px}
+  #franja.franja4 #f_dist_i{font-size:15px;opacity:.85}
+  /* botones de abajo: una sola fila que se desliza, para que el mapa quede más grande */
+  #dr{flex-wrap:nowrap;overflow-x:auto;padding-top:6px}
+  #dr .btn{flex:none;padding:12px 14px;font-size:15px}
+  #dr .info{display:none}
+}
+/* avisos de vuelo: banda arriba con destello del borde de la pantalla y vibración (sin voz: no se oye con el motor) */
+#alerta_v{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translate(-50%,calc(-100% - 90px - env(safe-area-inset-top)));z-index:72;
+  width:min(560px,94vw);display:flex;flex-direction:column;gap:2px;text-align:left;padding:12px 16px;border-radius:12px;border:2px solid var(--c,var(--mag));
+  background:var(--card);color:var(--txt);box-shadow:0 10px 30px #0009;transition:transform .35s ease-out}
+#alerta_v b{font-size:22px;color:var(--c,var(--mag));line-height:1.15}
+#alerta_v span{font-size:16px;color:var(--txt)}
+#alerta_v.on{transform:translate(-50%,0)}
+#borde_v{position:fixed;inset:0;z-index:71;pointer-events:none;border:10px solid var(--c,var(--mag));opacity:0}
+#borde_v.on{animation:borde_v .5s ease-in-out 4}
+@keyframes borde_v{50%{opacity:.9}}
+@media (prefers-reduced-motion:reduce){#borde_v.on{animation:none;opacity:.6}}
 #barra,#lado,#dr,#franja{transform:translateZ(0);-webkit-transform:translateZ(0);backface-visibility:hidden;-webkit-font-smoothing:antialiased}
 /* ===== v19: espacio extra arriba (ajustable en Más) para salir del desenfoque de iOS bajo la hora ===== */
 #barra{padding-top:calc(env(safe-area-inset-top) + 10px + var(--extra-top,0px));min-height:calc(env(safe-area-inset-top) + 54px + var(--extra-top,0px))}
@@ -393,3 +490,20 @@ main,main>section{overflow-x:hidden;overflow-x:clip;max-width:100vw}
 .bita_f{padding:10px 2px;border-bottom:1px solid var(--line)}.bita_f:last-child{border-bottom:0}
 .bita_l1,.bita_l2{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.bita_l1 b{font-size:16px;flex:1;min-width:0}.bita_l1 span{color:var(--sub);font-weight:700}
 .bita_l2{margin-top:3px;color:var(--sub);font-variant-numeric:tabular-nums}.bita_l2 b{margin-left:auto;color:var(--txt)}
+
+/* ===== v39 rediseño «menos IA» (pedido 2026-12-19): títulos en frase, sin mayúsculas espaciadas,
+   tarjetas sin borde (se separan por el fondo), botones de selección menos redondos ===== */
+.card{border-color:transparent}
+.card h2,.bloque h3,h2.grupo,.seccion_t{font-size:18px;font-weight:800;letter-spacing:0;text-transform:none;color:var(--txt)}
+h2.grupo{font-size:15px;color:var(--sub)}
+label{font-size:13.5px;font-weight:600;text-transform:none;letter-spacing:0}
+.dato small,.tabla th,.fc_cab{text-transform:none;letter-spacing:0;font-weight:600;font-size:13px}
+.chip{border-radius:10px}
+.ini_k{font-size:14px;font-weight:600;letter-spacing:0}
+.ini_ruta{font-size:26px;margin:2px 0 4px}
+.ini_dat{grid-template-columns:repeat(3,1fr);row-gap:12px}
+.ini_dat .ad_d b{font-size:22px}
+.sub .fuente_p{display:block;font-size:12.5px;margin-top:2px;opacity:.8}
+.prep h2 small{font-weight:600}
+.bita_l1 span{font-weight:600}
+.pl_n{text-transform:lowercase;letter-spacing:0;font-weight:700;font-size:12px}.pl_n::first-letter{text-transform:uppercase}

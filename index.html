@@ -46,7 +46,9 @@
           <div class="cel"><small>ETA aprox.</small><b id="f_eta">—</b></div>
           <div class="cel"><small id="f_gs_t">GS</small><b id="f_gs">—</b><i>kt</i></div>
           <div class="cel fuente"><span id="f_fuente" class="tag">—</span></div>
-          <div hidden><b id="f_tc"></b><b id="f_ete"></b><b id="f_hdg"></b><b id="f_viento"></b></div>
+          <div class="cel solo_cel c_tc"><small>RUMBO MAG</small><b id="f_tc">—</b></div>
+          <div class="cel solo_cel c_ete"><small>LLEGAS EN</small><b id="f_ete">—</b><i id="f_ete_u">min</i></div>
+          <div hidden><b id="f_hdg"></b><b id="f_viento"></b></div>
         </div>
         <div id="lienzo"><canvas id="mapa"></canvas>
           <div class="mbtn arriba"><button id="m_mas">+</button><button id="m_menos">−</button><button id="m_orient">N↑</button><button id="m_tpc" title="Carta TPC de fondo" style="font-size:16px" hidden>TPC</button></div>
@@ -92,7 +94,7 @@
             <p class="nota" id="pl_mios"></p>
             <div class="fila">
               <div><label>Velocidad plan TAS (kt)</label><input id="gs" type="number" inputmode="numeric"></div>
-              <div><label>Abrir carta a (NM)</label><input id="umbral" type="number" inputmode="numeric"></div>
+              <div><label>Avisar llegada a (NM)</label><input id="umbral" type="number" inputmode="numeric"></div>
             </div>
             <div class="fila">
               <div><label>Altitud crucero (ft)</label><input id="alt" type="number" inputmode="numeric"></div>
@@ -149,7 +151,7 @@
           </div>
           <div class="card" data-paso="5">
             <h2>Llegada esperada · <span id="dest_nombre"></span></h2>
-            <p class="nota">La carta elegida se abre sola al llegar a la distancia de «Abrir carta a (NM)», o antes con «Carta llegada» en el mapa. Ya en tierra: botón ▣ EN TIERRA → carta de tierra.</p>
+            <p class="nota">Las cartas no se abren solas: usa los botones de abajo del mapa («Carta llegada», «Carta de tierra»). Al llegar a la distancia de «Avisar llegada a (NM)» sale un aviso con el ATIS.</p>
             <div class="chips" id="cartas_chips"></div>
             <div class="fila" style="margin-top:10px">
               <div class="dato"><small>ATIS</small><b id="ll_atis"></b></div>

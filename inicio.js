@@ -39,29 +39,40 @@ function densidad(p, m) {
   return { pa: Math.round(pa), da: Math.round(pa + (m.temp - isa) * 120), oat: m.temp, qnh: m.altim };
 }
 
+// v39 rediseño: sin cápsulas ni cadenas con «·». Cada dato con su nombre chico encima y la cifra grande;
+// la categoría de vuelo (VFR…) en el color de la raya de la izquierda y en texto.
 function bloqueAero(id, rol) {
   const p = punto(id), M = typeof Meteo !== "undefined" ? Meteo.datos() : null, m0 = M && M.metar[id];
   const viejo = m0 && Date.now() - m0.obs * 1000 > 3 * 3600000, m = viejo ? null : m0;   // METAR de más de 3 h: no se usa
-  if (viejo) return `<div class="ini_ad"><div class="ini_ad_t"><small>${rol}</small><b>${esc(id)}</b> ${esc(p.nombre || "")}</div>
-    <div class="aviso">METAR viejo (${Meteo.hace(m0.obs * 1000)}): sin viento en pista ni densidad. Revisa el clima actual.</div></div>`;
-  const xw = (AVIONES[S.avion] || {}).xw;
-  let h = `<div class="ini_ad"><div class="ini_ad_t"><small>${rol}</small><b>${esc(id)}</b> ${esc(p.nombre || "")}`;
-  if (m && m.cat) h += ` <span class="cat ${{ VFR: "verde", MVFR: "azul", IFR: "rojo", LIFR: "mag" }[m.cat] || ""}">${m.cat}</span>`;
-  h += m ? ` <small>${Meteo.hace(m.obs * 1000)}</small>` : p.aerodromo ? ` <small>sin METAR</small>` : "";
-  h += "</div>";
+  const sal = /SALIDA/i.test(rol), cab = (cat, extra) => `<div class="ad_cab"><span class="ad_rol">${sal ? "Salida" : "Llegada"}</span>${extra || ""}</div>
+    <div class="ad_nom"><b>${esc(id)}</b><span>${esc(p.nombre || "")}</span>${cat || ""}</div>`;
+  if (viejo) return `<div class="ad">${cab("", `<span class="ad_edad mal">METAR de hace ${Meteo.hace(m0.obs * 1000).replace("hace ", "")}</span>`)}
+    <p class="ad_nota">Ese METAR es muy viejo: no calculo viento en pista ni densidad. Revisa el clima actual.</p></div>`;
+  const xw = (AVIONES[S.avion] || {}).xw, CAT = { VFR: "verde", MVFR: "azul", IFR: "rojo", LIFR: "mag" };
+  const edadMin = m ? (Date.now() - m.obs * 1000) / 60000 : 0;
+  const edad = m ? `<span class="ad_edad ${edadMin <= 45 ? "" : edadMin <= 90 ? "med" : "mal"}">METAR ${new Date(m.obs * 1000).toISOString().slice(11, 16)}Z, ${Meteo.hace(m.obs * 1000)}</span>`
+    : p.aerodromo ? `<span class="ad_edad">sin METAR</span>` : "";
+  const cat = m && m.cat ? `<i class="ad_cat ${CAT[m.cat] || ""}">${m.cat}</i>` : "";
+  let h = `<div class="ad ${m && m.cat ? "c_" + (CAT[m.cat] || "") : ""}">${cab(cat, edad)}`;
+  const dato = (k, v, u, cls) => `<div class="ad_d ${cls || ""}"><small>${k}</small><b>${v}${u ? `<u>${u}</u>` : ""}</b></div>`;
   const v = vientoPistas(p, m);
+  let fila = "";
   if (v && v.mejor) {
     const b = v.mejor, cr = Math.round(b.cruz), crR = b.raf ? Math.round(b.raf.cruz) : null, pasa = xw && Math.max(cr, crR || 0) > xw;
-    h += `<div class="ini_l"><span>Pista ${b.id}</span> <b>${b.frente >= 0 ? Math.round(b.frente) + " kt de frente" : `<span class="vfrente">${Math.round(-b.frente)} kt de cola</span>`}</b>
-      · <b class="${pasa ? "vfrente" : ""}">${cr} kt cruzado ${b.lado}${crR != null ? ` (ráfaga ${crR})` : ""}</b>
-      ${xw ? `<small> · máx. demostrado ${S.avion} ${xw} kt</small>` : ""}</div>`;
-    if (pasa) h += `<div class="aviso rojo" style="margin:6px 0">Cruzado por encima del máximo demostrado del ${S.avion} (${xw} kt).</div>`;
-  } else if (v) h += `<div class="ini_l">Viento ${v.calma ? "en calma" : "variable " + v.vel + " kt"}</div>`;
+    fila += dato("Pista", b.id) +
+      (b.frente >= 0 ? dato("De frente", Math.round(b.frente), "kt") : dato("De cola", Math.round(-b.frente), "kt", "malo")) +
+      dato(`Cruzado ${b.lado === "izquierda" ? "izq." : "der."}${xw ? `, máx. ${xw}` : ""}`, cr + (crR != null ? `–${crR}` : ""), "kt", pasa ? "malo" : "");
+    h += `<div class="ad_fila">${fila}</div>`;
+    if (pasa) h += `<p class="ad_nota malo">El cruzado pasa el máximo demostrado del ${esc(S.avion)} (${xw} kt).</p>`;
+  } else if (v) h += `<div class="ad_fila">${dato("Viento", v.calma ? "Calma" : "Variable " + v.vel, v.calma ? "" : "kt")}</div>`;
   const d = densidad(p, m);
-  if (d) h += `<div class="ini_l">QNH ${d.qnh} · ${d.oat} °C · altitud de presión ${d.pa.toLocaleString("es")} ft · <b>densidad ${d.da.toLocaleString("es")} ft</b></div>`;
-  // pronóstico a tu hora: salida (en el de salida) o llegada (en el de llegada)
-  const taf = M && M.taf && M.taf[id], VV = ventanaVuelo();
-  if (taf && Meteo.tafTxt) h += Meteo.tafTxt(taf.raw, /SALIDA/i.test(rol) ? VV.ini : VV.fin, /SALIDA/i.test(rol) ? "salida" : "llegada");
+  if (d) h += `<div class="ad_fila">${dato("QNH", d.qnh)}${dato("Temperatura", d.oat, "°C")}${dato("Densidad", d.da.toLocaleString("es"), "ft")}</div>`;
+  // pronóstico a tu hora: salida (en el de salida) o llegada (en el de llegada), en palabras cortas
+  const taf = M && M.taf && M.taf[id], VV = ventanaVuelo(), ms = sal ? VV.ini : VV.fin;
+  const r = taf && Meteo.tafEn ? Meteo.tafEn(taf.raw, ms) : null;
+  if (r) h += r.fuera ? `<p class="ad_nota">El TAF no cubre tu hora de ${sal ? "salida" : "llegada"}.</p>`
+    : `<div class="ad_taf"><small>Pronóstico a tu ${sal ? "salida" : "llegada"}, ${new Date(ms).toISOString().slice(11, 16)}Z</small><p>${esc(r.base)}</p>` +
+      r.extra.map((x) => `<p class="ad_temp"><small>${/^TEMPO/.test(x) ? "a ratos" : /^PROB(\d+)/.test(x) ? "probable " + x.match(/^PROB(\d+)/)[1] + " %" : ""}</small> ${esc(x.replace(/^(PROB\d+ )?TEMPO |^PROB\d+ /, ""))}</p>`).join("") + `</div>`;
   return h + "</div>";
 }
 
@@ -84,13 +95,13 @@ function estadoPrep() {
 function htmlPrep() {
   const E = estadoPrep(), T = tramos(), min = minutosHasta(0, T[T.length - 1].acc, horaSalida()), gph = (AVIONES[S.avion] || {}).gph;
   const items = [
-    ["p1", "Ruta y altitud", rutaIds().join(" → ") + ` · ${S.alt} ft ${S.reglas || "VFR"}`, "plan:1"],
+    ["p1", "Ruta y altitud", rutaIds().join(" → ") + `, ${S.alt} ft ${S.reglas || "VFR"}`, "plan:1"],
     ["p2", "Viento y mejor altitud", S.viento ? "pronóstico " + Meteo.hace(S.viento.bajado) : "sin descargar", "plan:2"],
-    ["p3", "Clima y SIGMET", typeof Meteo !== "undefined" && Meteo.datos() ? "METAR/TAF " + Meteo.hace(Date.now() - Meteo.edad() * 60000) + " · SIGMET " + Meteo.hace(Date.now() - Meteo.edadSigmet() * 60000) : "sin datos", "plan:3"],
+    ["p3", "Clima y SIGMET", typeof Meteo !== "undefined" && Meteo.datos() ? "METAR " + Meteo.hace(Date.now() - Meteo.edad() * 60000) + ", SIGMET " + Meteo.hace(Date.now() - Meteo.edadSigmet() * 60000) : "sin datos", "plan:3"],
     ["p4", "NOTAM", S.notam ? "pegados " + Meteo.hace(S.notam.t) : "copiar de CORPAC y pegar", "plan:4"],
     ["pyb", "Peso y balance", S.avion, "pre:pyb", 1],
     ["perf", "Performance despegue y aterrizaje", "con la altitud de densidad de hoy", "pre:perf", 1],
-    ["comb", "Combustible", gph ? (() => { const c = combustible(); return `mínimo a bordo ${c.req.toFixed(1)} gal (viaje ${c.viaje.toFixed(1)} + rodaje ${c.rodaje.toFixed(1)} + reserva ${c.resMin} min)` + (c.sobra < 0 ? " · NO ALCANZA" : ""); })() : "", "plan:1", 1],
+    ["comb", "Combustible", gph ? (() => { const c = combustible(); return `mínimo a bordo ${c.req.toFixed(1)} gal (viaje ${c.viaje.toFixed(1)} + rodaje ${c.rodaje.toFixed(1)} + reserva ${c.resMin} min)` + (c.sobra < 0 ? ". No alcanza" : ""); })() : "", "plan:1", 1],
     ["p5", "Salida y llegada (ATC, cartas)", "autorización, frecuencias, carta de llegada", "plan:5", 1],
   ];
   const ic = { ok: "✓", mal: "!", viejo: "↻", falta: "" }, hechos = items.filter((i) => E[i[0]] === "ok").length;
@@ -107,15 +118,18 @@ function pintarInicio() {
   const sig = typeof Meteo !== "undefined" ? Meteo.sigmetRuta() : [], cruzan = sig.filter((s) => s.d === 0 && s.enVuelo),
         cerca = sig.filter((s) => s.d > 0 && s.d < 25 && s.enVuelo), antes = sig.filter((s) => s.d === 0 && !s.enVuelo), VV = ventanaVuelo();
   const volando = !!S.t0;
+  // v39 rediseño: frase normal arriba y los datos como instrumentos (nombre chico, cifra grande), sin «·»
+  const dia = S.fecha ? new Date(S.fecha + "T12:00").toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" }) : "hoy";
+  const D = (k, v, u) => `<div class="ad_d"><small>${k}</small><b>${v}${u ? `<u>${u}</u>` : ""}</b></div>`;
   let h = `<div class="card ini_plan">
-    <small class="ini_k">${volando ? "EN VUELO" : "VUELO PLANEADO"} · ${esc(S.avion)} · ${S.fecha ? new Date(S.fecha + "T12:00").toLocaleDateString("es", { weekday: "short", day: "numeric", month: "short" }) : "hoy"} ${esc(S.hsal || "")}</small>
+    <small class="ini_k">${volando ? "En vuelo" : "Vuelo planeado"} en el ${esc(S.avion)}, ${esc(dia)}${S.hsal ? " a las " + esc(S.hsal) : ""}</small>
     <div class="ini_ruta">${ids.map(esc).join(" → ")}</div>
-    <div class="ini_datos"><span><b>${tot.toFixed(0)}</b> NM</span><span><b>${hm(min)}</b></span><span><b>${S.alt}</b> ft</span>
-      ${gph ? `<span>mín. <b>${combustible().req.toFixed(1)}</b> gal</span>` : ""}<span>llegada <b>${hLocal(llegada)}</b></span>
-      ${ocaso ? `<span>sol se pone <b>${hLocal(ocaso)}</b></span>` : ""}</div>`;
+    <div class="ad_fila ini_dat">${D("Distancia", tot.toFixed(0), "NM")}${D("Tiempo", hm(min))}${D("Altitud", S.alt, "ft")}
+      ${gph ? D("Combustible mín.", combustible().req.toFixed(1), "gal") : ""}${D("Llegada", hLocal(llegada), "loc")}
+      ${ocaso ? D("Puesta del sol", hLocal(ocaso), "loc") : ""}</div>`;
   if (ocaso && llegada > ocaso - 30 * 60000) h += `<div class="aviso rojo">Llegas ${llegada > ocaso ? "después de" : "a menos de 30 min de"} la puesta del sol en ${esc(ids[ids.length - 1])} (${hLocal(ocaso)} local).</div>`;
   if (S._altMal) h += `<div class="aviso rojo">La altitud ${S.alt} ft tiene un aviso (tabla semicircular o terreno): revísala en Planificar vuelo.</div>`;
-  if (cruzan.length) h += cruzan.map((s) => `<div class="aviso rojo">SIGMET ${esc(s.nombre)} cruza la ruta · hasta ${new Date(s.hasta * 1000).toISOString().slice(11, 16)}Z</div>`).join("");
+  if (cruzan.length) h += cruzan.map((s) => `<div class="aviso rojo">SIGMET de ${esc(s.nombre).toLowerCase()} cruza la ruta hasta las ${new Date(s.hasta * 1000).toISOString().slice(11, 16)}Z</div>`).join("");
   else if (cerca.length) h += `<div class="aviso">SIGMET a menos de 25 NM de la ruta: ${cerca.map((s) => esc(s.nombre)).join(", ")}</div>`;
   if (!cruzan.length && antes.length) h += `<div class="aviso info">SIGMET ${esc(antes[0].nombre)} cruza la ruta pero vence a las ${new Date(antes[0].hasta * 1000).toISOString().slice(11, 16)}Z, antes de tu salida. Revisa antes de salir si lo renovaron.</div>`;
   if (VV.salPasada) h = h.replace(`<div class="ini_ruta">`, `<div class="aviso">Tu hora de salida (${esc(S.hsal || "")} del ${esc(S.fecha || "")}) ya pasó: cámbiala en Planificar vuelo → 1 Ruta para que el clima, los SIGMET y el sol sean los de tu vuelo.</div><div class="ini_ruta">`);
@@ -136,11 +150,11 @@ function pintarInicio() {
   const B = (S.bitacora || []).slice(-5).reverse();
   // lista de dos líneas por vuelo (la tabla de 6 columnas se salía de la tarjeta en el celular)
   const hmin = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
-  if (B.length) h += `<div class="card"><h2>Bitácora (este aparato)</h2><div class="bita">` +
+  if (B.length) h += `<div class="card"><h2>Bitácora de este aparato</h2><div class="bita">` +
     B.map((b) => `<div class="bita_f"><div class="bita_l1"><b>${esc(b.ruta.replace(/→/g, " → "))}</b><span>${esc(b.avion)}</span></div>
       <div class="bita_l2"><span>${new Date(b.desp - 5 * 3600000).toISOString().slice(0, 10).split("-").reverse().join("/")}</span>
-      <span>${hLocal(b.desp)} → ${b.ater ? hLocal(b.ater) : "en vuelo"}</span><b>${b.ater ? hmin(b.ater - b.desp) : "—"}</b></div></div>`).join("") +
-    `</div><p class="nota">Horas locales de los botones EN VUELO y EN TIERRA. Pásalas a tu bitácora oficial.</p></div>`;
+      <span>${hLocal(b.desp)} → ${b.ater ? hLocal(b.ater) : "en vuelo"} <small>(${hUtc(b.desp)}Z → ${b.ater ? hUtc(b.ater) + "Z" : "…"})</small></span><b>${b.ater ? hmin(b.ater - b.desp) : "—"}</b></div></div>`).join("") +
+    `</div><p class="nota">Horas locales (y UTC entre paréntesis) de los botones EN VUELO y EN TIERRA. Pásalas a tu bitácora oficial.</p></div>`;
   el.innerHTML = h;
   $("ini_plan").onclick = () => irA("plan", 1);
   el.querySelectorAll(".prep [data-acc]").forEach((b) => b.onclick = () => { const [s, p] = b.dataset.acc.split(":"); irA(s, p); });
