@@ -1100,12 +1100,17 @@ function tick() {
   relojes();
   const e = ultimo = estado(), min = (nm) => nm / e.gs * 60;
   $("f_sig").textContent = e.sig.id;
+  // v40: nombres largos (CHERREPE, MALABRIGO) en letra más chica para no pisar el rumbo en el celular
+  $("f_sig").classList.toggle("largo", e.sig.id.length > 5);
+  $("f_sig").classList.toggle("muylargo", e.sig.id.length > 7);
   $("f_dist").textContent = e.dSig.toFixed(1);
   $("f_tc").textContent = String(Math.round(aMag(e.tc, e.var || 0)) % 360).padStart(3, "0");     // rumbo magnético
   // en el celular se ve grande: m:ss en los últimos 10 min (cuenta regresiva al punto), minutos enteros antes
   const eteV = (e.eteSig ?? min(e.dSig)) / (S.sim || 1);
-  $("f_ete").textContent = eteV < 10 ? mmss(eteV) : Math.round(eteV);
-  if ($("f_ete_u")) $("f_ete_u").textContent = eteV < 10 ? "" : "min";
+  // v40: más de 60 min en horas (4:34 h, no 274 min)
+  const eteR = Math.round(eteV);
+  $("f_ete").textContent = !isFinite(eteV) ? "—" : eteV < 10 ? mmss(eteV) : eteR < 60 ? eteR : `${Math.floor(eteR / 60)}:${String(eteR % 60).padStart(2, "0")}`;
+  if ($("f_ete_u")) $("f_ete_u").textContent = eteV < 10 ? "" : eteR < 60 ? "min" : "h";
   $("f_dest").textContent = e.dDest.toFixed(0);
   if ($("f_dist_i")) $("f_dist").textContent = e.dSig < 10 ? e.dSig.toFixed(1) : e.dSig.toFixed(0);
   $("f_eta").textContent = e.activo ? hUtc(Date.now() + (e.eteDest ?? min(e.dDest)) * 60000 / S.sim) + "Z" : "—";
@@ -1151,7 +1156,7 @@ async function mantenerPantalla() { try { if (navigator.wakeLock) await navigato
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && mantenerPantalla());
 mantenerPantalla();
 // versión visible en «Más» (para saber si el iPad ya tiene la última). Subirla junto con VERSION de sw.js.
-const APP_VERSION = "v39";
+const APP_VERSION = "v40";
 // ---------- alto real de la pantalla en la app instalada (icono de inicio) ----------
 // iOS con barra de estado translúcida calcula la ventana 24 px más corta que la pantalla y deja
 // una franja vacía abajo. En la app instalada se usa el alto físico de la pantalla.

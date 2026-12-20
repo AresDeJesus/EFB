@@ -404,7 +404,10 @@ html.ios-corto .ov_zoom{bottom:12px}
   #franja.franja4 .cel:nth-child(2){grid-area:dst}#franja.franja4 .cel:nth-child(3){grid-area:eta}
   #franja.franja4 .cel:nth-child(4){grid-area:gs}#franja.franja4 .cel.fuente{grid-area:fu}
   #franja.franja4 .cel:nth-child(1) b,#franja.franja4 .c_tc b,#franja.franja4 .c_ete b{font-size:34px;line-height:1.05}
-  #franja.franja4 .cel:nth-child(1) b{color:#ff6fbf}
+  #franja.franja4 .cel:nth-child(1) b{color:#ff6fbf;display:block;overflow:hidden;text-overflow:ellipsis}
+  #franja.franja4 .cel{overflow:hidden}
+  #franja.franja4 #f_sig.largo{font-size:26px;line-height:1.36}
+  #franja.franja4 #f_sig.muylargo{font-size:min(21px,4.6vw);line-height:1.68}
   #franja.franja4 .cel:nth-child(2) b,#franja.franja4 .cel:nth-child(3) b,#franja.franja4 .cel:nth-child(4) b{font-size:17px}
   #franja.franja4 .cel small{font-size:10px}
   #franja.franja4 .cel:nth-child(-n+4) i{font-size:11px}
